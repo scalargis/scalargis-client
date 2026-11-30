@@ -10,7 +10,7 @@ import LayerTooltip from './LayerTooltip'
 
 /** Returns the View options for the zoom and extent limits of a viewer, or null if it has none. */
 function getViewConstraints(config_json, auth) {
-  const { constrained_extent, min_zoom, max_zoom, max_resolution, min_resolution,
+  const { constrained_extent, show_full_extent, min_zoom, max_zoom, max_resolution, min_resolution,
     min_zoom_authenticated, max_zoom_authenticated, max_resolution_authenticated, min_resolution_authenticated,
   } = config_json;
   if (!constrained_extent && !min_zoom && !max_zoom && !max_resolution && !min_resolution &&
@@ -18,6 +18,7 @@ function getViewConstraints(config_json, auth) {
 
   const viewOptions = {};
   if (constrained_extent) viewOptions['extent'] = constrained_extent;
+  if (constrained_extent && show_full_extent !== false) viewOptions['showFullExtent'] = true;
   if (min_zoom) viewOptions['minZoom'] = min_zoom;
   if (max_zoom) viewOptions['maxZoom'] = max_zoom;
   if (max_resolution) viewOptions['maxResolution'] = max_resolution;
@@ -93,7 +94,7 @@ function MainMap(props) {
     else if (center) olMap.getView().setCenter(center);
   }, [center, extent]);
 
-  const { constrained_extent, min_zoom, max_zoom, max_resolution, min_resolution,
+  const { constrained_extent, show_full_extent, min_zoom, max_zoom, max_resolution, min_resolution,
     min_zoom_authenticated, max_zoom_authenticated, max_resolution_authenticated, min_resolution_authenticated,
   } = viewer.config_json;
   useEffect(() => {
@@ -109,7 +110,7 @@ function MainMap(props) {
       center: olMap.getView().getCenter(),
       zoom: olMap.getView().getZoom()
     }));
-  }, [constrained_extent, min_zoom, max_zoom, max_resolution, min_resolution, min_zoom_authenticated, max_zoom_authenticated, max_resolution_authenticated, min_resolution_authenticated]);
+  }, [constrained_extent, show_full_extent, min_zoom, max_zoom, max_resolution, min_resolution, min_zoom_authenticated, max_zoom_authenticated, max_resolution_authenticated, min_resolution_authenticated]);
 
 
   // OpenLayers reads the container size once and caches it. Anything that

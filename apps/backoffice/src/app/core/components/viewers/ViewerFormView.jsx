@@ -13,7 +13,7 @@ import ViewerLayersSection from './ViewerLayersSection';
 const PREVIEW_DELAY_MS = 800;
 const VIEW_REPLY_TIMEOUT_MS = 2000;
 
-const MAP_KEYS = ['center', 'extent', 'full_extent', 'restricted_extent', 'constrained_extent',
+const MAP_KEYS = ['center', 'extent', 'full_extent', 'restricted_extent', 'constrained_extent', 'show_full_extent',
   'display_crs', 'crs_list', 'map_controls', 'exclude_map_controls'];
 
 const CRS_COLUMNS = ['srid', 'code', 'title', 'defs', 'precision'];
@@ -35,7 +35,7 @@ const MAP_SCHEMA = buildMapSchema();
 const MAP_UISCHEMA = {
   type: 'VerticalLayout',
   elements: [
-    { type: 'Group', label: 'Vista inicial e extensões', elements: ['center', 'extent', 'full_extent', 'restricted_extent', 'constrained_extent'].map(control) },
+    { type: 'Group', label: 'Vista inicial e extensões', elements: ['center', 'extent', 'full_extent', 'restricted_extent', 'constrained_extent', 'show_full_extent'].map(control) },
     { type: 'Group', label: 'Sistemas de coordenadas', elements: ['display_crs', 'crs_list'].map(control) },
     { type: 'Group', label: 'Controlos do mapa', elements: ['map_controls', 'exclude_map_controls'].map(control) }
   ]

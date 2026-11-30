@@ -31,6 +31,12 @@
       "description": "Extensão fora da qual o mapa não se desloca.",
       "$ref": "#/definitions/extent"
     },
+    "show_full_extent": {
+      "title": "Mostrar a extensão inicial completa",
+      "description": "Com uma extensão limite, o mapa pode afastar-se até mostrar toda a extensão inicial, também num telemóvel. Desmarque para fechar o mapa na extensão limite.",
+      "type": "boolean",
+      "default": true
+    },
     "min_zoom": {
       "title": "Zoom mínimo",
       "description": "Nível de zoom mínimo do mapa.",
