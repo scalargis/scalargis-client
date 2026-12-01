@@ -14,12 +14,21 @@ export function useSharedLibrary(enabled) {
     if (!enabled) return undefined;
     let live = true;
     dataProvider(core.API_URL + '/portal')
-      .getList('shared-layers', { pagination: { page: 1, perPage: 1000 }, sort: { field: 'code', order: 'ASC' }, filter: {} })
+      .getSimpleList('shared-layers?page=1&per_page=1000&with_layer=1')
       .then((r) => { if (live) setRows(r.data || []); })
       .catch(() => { if (live) setRows(null); });
     return () => { live = false; };
   }, [enabled, core.API_URL]);
   return rows;
+}
+
+/** Returns a copy of the config with each pointer joined to its library layer, as the server serves it. */
+export function mergeSharedLayers(config, library) {
+  if (!config || !Array.isArray(config.layers) || !library) return config;
+  const byCode = new Map(library.map((r) => [r.code, r.layer_json]));
+  const known = (l) => l && typeof l.shared === 'string' && byCode.get(l.shared);
+  if (!config.layers.some(known)) return config;
+  return { ...config, layers: config.layers.map((l) => (known(l) ? { ...byCode.get(l.shared), ...l } : l)) };
 }
 
 /** Returns the codes that the config names and the library does not hold. */

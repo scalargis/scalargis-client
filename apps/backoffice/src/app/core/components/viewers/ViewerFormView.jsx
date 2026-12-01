@@ -9,6 +9,7 @@ import { AJV_OPTIONS, FORM_CONFIG, FORM_I18N, control, inlineRefs, pick } from '
 import ViewerComponentsSection from './ViewerComponentsSection';
 import ViewerHeaderSection from './ViewerHeaderSection';
 import ViewerLayersSection from './ViewerLayersSection';
+import { mergeSharedLayers } from './SharedLayerPicker';
 
 const PREVIEW_DELAY_MS = 800;
 const VIEW_REPLY_TIMEOUT_MS = 2000;
@@ -149,6 +150,9 @@ function ViewerFormView({ configText, onConfigTextChange, viewerId, active, shar
   const previewUrl = viewerId ? `${previewBaseUrl(core)}/preview/${encodeURIComponent(viewerId)}` : null;
   const previewOrigin = useMemo(() => (previewUrl ? new URL(previewUrl, window.location.href).origin : null), [previewUrl]);
 
+  const sharedLibraryRef = useRef(sharedLibrary);
+  sharedLibraryRef.current = sharedLibrary;
+
   const frame = useRef(null);
   const ready = useRef(false);
   const lastSent = useRef(null);
@@ -203,7 +207,7 @@ function ViewerFormView({ configText, onConfigTextChange, viewerId, active, shar
     const text = JSON.stringify(value);
     if (text === lastSent.current) return;
     lastSent.current = text;
-    target.postMessage({ type: 'sg-preview-config', config_json: value }, previewOrigin);
+    target.postMessage({ type: 'sg-preview-config', config_json: mergeSharedLayers(value, sharedLibraryRef.current) }, previewOrigin);
   };
 
   useEffect(() => {
@@ -223,6 +227,12 @@ function ViewerFormView({ configText, onConfigTextChange, viewerId, active, shar
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, [frameOpened, previewOrigin]);
+
+  useEffect(() => {
+    if (!ready.current || !sharedLibrary) return;
+    lastSent.current = null;
+    send(latest.current);
+  }, [sharedLibrary]);
 
   useEffect(() => {
     if (!ready.current || !parsed) return undefined;

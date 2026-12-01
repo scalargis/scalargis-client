@@ -11,11 +11,13 @@ import SharedLayerPicker from './SharedLayerPicker';
 
 const SIMPLE_TYPES = ['string', 'number', 'integer', 'boolean'];
 
+const LIST_JOIN = ' | ';
+
 const FORM_GROUPS = [
   { label: 'Base', keys: ['type', 'title', 'description'] },
   {
     label: 'Serviço', layerOnly: true,
-    keys: ['url', 'layers', 'layer', 'version', 'servertype', 'format', 'get_map_format', 'get_feature_info_format', 'tiled',
+    keys: ['url', 'layers', 'layer', 'attributions', 'version', 'servertype', 'format', 'get_map_format', 'get_feature_info_format', 'tiled',
       'styles', 'wms_style', 'wms_styles', 'crs_options', 'get_map_formats', 'get_feature_info_formats']
   },
   {
@@ -36,6 +38,10 @@ function buildLayerSchema() {
   const properties = {};
   for (const [key, value] of Object.entries(layer.properties)) {
     if (key === 'id' || key === 'children' || key === 'shared') continue;
+    if (key === 'attributions') {
+      properties[key] = { type: 'string', title: value.title, description: value.description };
+      continue;
+    }
     if (SIMPLE_TYPES.includes(value.type)) properties[key] = value;
   }
   return { type: 'object', properties };
@@ -73,6 +79,7 @@ function firstGroupId(config) {
 function nodeFormData(node) {
   if (!node) return {};
   const { id, children, ...rest } = node;
+  if (Array.isArray(rest.attributions)) rest.attributions = rest.attributions.join(LIST_JOIN);
   return rest;
 }
 
@@ -213,6 +220,9 @@ function ViewerLayersSection({ config, readonly, dataGeneration, writeConfig, ge
       for (const key of LAYER_KEYS) {
         if (data?.[key] === undefined) delete merged[key];
         else merged[key] = data[key];
+      }
+      if (Array.isArray(node.attributions) && merged.attributions === node.attributions.join(LIST_JOIN)) {
+        merged.attributions = node.attributions;
       }
       for (const [key, value] of Object.entries(data || {})) {
         if (!LAYER_KEYS.includes(key) && key !== 'id' && key !== 'children') merged[key] = value;

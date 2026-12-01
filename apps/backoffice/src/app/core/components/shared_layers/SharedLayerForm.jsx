@@ -17,6 +17,16 @@ const HISTORY_TAB = { value: 'history', label: 'Histórico', icon: IconHistory }
 
 const CODE_PATTERN = /^[a-z0-9-]+$/;
 
+/** Returns the layer object of a JSON text, or null. */
+const parseLayer = (text) => {
+  try {
+    const layer = JSON.parse(text);
+    return layer && typeof layer === 'object' && !Array.isArray(layer) ? layer : null;
+  } catch (e) {
+    return null;
+  }
+};
+
 const layerText = (value) => (value && typeof value === 'object' ? JSON.stringify(value, null, 2) : (value || ''));
 
 /** Returns true for a layer JSON text that the library accepts, or the reason it does not. */
@@ -46,19 +56,27 @@ function SharedLayerForm(props) {
 
   const API_URL = core.API_URL;
 
-  const { register, control, handleSubmit, formState: { errors }, setValue, getValues } = useForm({
+  const { register, control, handleSubmit, formState: { errors }, setValue, getValues, watch } = useForm({
     defaultValues: {
       code: data.code || '',
-      title: data.title || '',
       layer_json: layerText(data.layer_json)
     }
   });
+
+  const layerObject = parseLayer(watch('layer_json'));
+
+  const setTitle = (value) => {
+    const layer = parseLayer(getValues('layer_json'));
+    if (!layer) return;
+    if (value) layer.title = value;
+    else delete layer.title;
+    setValue('layer_json', JSON.stringify(layer, null, 2), { shouldDirty: true, shouldValidate: true });
+  };
 
   const { goBack, openCreated } = useRecordNavigation('/shared-layers');
 
   const buildData = (formData) => ({
     code: formData.code,
-    title: formData.title,
     layer_json: formData.layer_json
   });
 
@@ -77,7 +95,7 @@ function SharedLayerForm(props) {
 
   const summary = useChangeSummary({
     record: data,
-    initialPayload: () => buildData({ code: data.code, title: data.title, layer_json: layerText(data.layer_json) }),
+    initialPayload: () => buildData({ code: data.code, layer_json: layerText(data.layer_json) }),
     save: (payload) => dataProvider(API_URL + '/portal').update('shared-layers', { id: data.id, data: payload }),
     onReload: props.onReload,
     onError: onRefused
@@ -87,7 +105,7 @@ function SharedLayerForm(props) {
     url: data.id ? `${API_URL}/portal/shared-layers/${data.id}/history` : null,
     savedCount: summary.savedCount,
     current: () => buildData(getValues()),
-    fromSnapshot: (s) => ({ code: s.code || '', title: s.title || '', layer_json: layerText(s.layer_json) }),
+    fromSnapshot: (s) => ({ code: s.code || '', layer_json: layerText(s.layer_json) }),
     onRestore: (p) => Object.keys(p).forEach((k) => setValue(k, p[k] ?? '', { shouldDirty: true }))
   });
 
@@ -159,9 +177,11 @@ function SharedLayerForm(props) {
 
               <Grid.Col span={{ base: 12, md: 8 }}>
                 <TextInput id="title" label="Título"
-                  description="Vazio: o título da camada"
-                  error={fieldError('title')}
-                  {...register('title')} />
+                  description="O campo title da camada, que a árvore do visualizador mostra"
+                  value={typeof layerObject?.title === 'string' ? layerObject.title : ''}
+                  disabled={!layerObject || (layerObject.title !== undefined && typeof layerObject.title !== 'string')}
+                  onChange={(e) => setTitle(e.currentTarget.value)}
+                  data-testid="shared-layer-title" />
               </Grid.Col>
 
               <Grid.Col span={12}>
