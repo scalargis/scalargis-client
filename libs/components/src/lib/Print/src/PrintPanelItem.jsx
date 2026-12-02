@@ -153,6 +153,7 @@ export default function PrintPanelItem(props) {
           geometry: feature.getGeometry().clone()
         });
         printLayer.current.getSource().addFeature(_feat);
+        notify.success(t("copyGeometry", "Copiar geometria"), t("copyGeometrySuccessMsg", "A geometria foi copiada para a planta."));
       },
       reject: () => {
         // do nothing
