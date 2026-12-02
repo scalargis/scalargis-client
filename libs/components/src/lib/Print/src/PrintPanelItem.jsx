@@ -15,9 +15,9 @@ import Feature from 'ol/Feature';
 import { extend, createEmpty } from 'ol/extent';
 import { singleClick, platformModifierKeyOnly } from 'ol/events/condition';
 
-import { DrawingToolbar } from '../../components';
+import { DrawingToolbar, useMapHint } from '../../components';
 import PrintFormFields from './PrintFormFields';
-import { MAPCONTROL_NAME, DEFAULT_DRAWING_TOOLS } from './utils';
+import { MAPCONTROL_NAME, DEFAULT_DRAWING_TOOLS, smallestFeature } from './utils';
 
 import { runJob } from '../../utils/jobs';
 import './style.css';
@@ -82,6 +82,8 @@ export default function PrintPanelItem(props) {
     const _tools = control?.config_json?.drawingOptions?.tools || DEFAULT_DRAWING_TOOLS;
     return _tools.map(t => t.toLowerCase());
   }, [control?.config_json?.drawingOptions?.tools]);
+
+  useMapHint(mainMap, drawTool === 'Copy' ? t("copyGeometryHint", "Clique num elemento do mapa para copiar a geometria") : null);
 
   function selectDrawTool(e, tool) {
     e.preventDefault();
@@ -634,37 +636,31 @@ export default function PrintPanelItem(props) {
       condition: singleClick,
       hitTolerance: 5,
       wrapX: false,
+      multi: true,
       filter: (feature, layer) => {
+        if (!layer) return false;
         if (printLayer.current && layer.get('id') == printLayer.current.get('id')) return false;
-
         if (paperBoxLayer.current && layer.get('id') == paperBoxLayer.current.get('id')) return false;
-
-        const _tool = drawingOptionsTools.find((opt) => {
-          const geomType = feature.getGeometry().getType().toLowerCase();
-          if (geomType.includes(opt)) {
-            return true;
-          }
-        });
-
-        if (!_tool) {
-          // Clear the selection
-          setTimeout(() => {
-            copyGeometry.current.getFeatures().clear();
-            mainMap.render();
-          }, 500);
-
-          notify.warn(t("copyGeometry", "Copiar geometria"),
-            t("copyGeometryNotSupportedMsg", "O tipo de geometria não é permitido ({{type}}).", { type: feature.getGeometry().getType()}));
-
-          return true;
-        }
-
-        confirmCopyFeatureGeometry(feature);
         return true;
       }
     });
     copyGeom.on('select', function (e) {
+      const feature = smallestFeature(e.selected);
+      if (!feature) return;
+      const geomType = feature.getGeometry().getType().toLowerCase();
+      if (!drawingOptionsTools.some((opt) => geomType.includes(opt))) {
+        setTimeout(() => {
+          copyGeometry.current.getFeatures().clear();
+          mainMap.render();
+        }, 500);
+        notify.warn(t("copyGeometry", "Copiar geometria"),
+          t("copyGeometryNotSupportedMsg", "O tipo de geometria não é permitido ({{type}}).", { type: feature.getGeometry().getType()}));
+        return;
+      }
+      copyGeometry.current.getFeatures().clear();
+      copyGeometry.current.getFeatures().push(feature);
       mainMap.render();
+      confirmCopyFeatureGeometry(feature);
     });
     mainMap.addInteraction(copyGeom);
     copyGeom.setActive(false);

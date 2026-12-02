@@ -54,6 +54,7 @@ import MainMenuButton from './MainMenuButton'
 import MapToolButton from './MapToolButton'
 import ProgressControl from './ProgressControl'
 import ScriptHtmlContent from './ScriptHtmlContent'
+import useMapHint from './useMapHint'
 
 import PasswordRules, {
   fetchPasswordPolicy,
@@ -148,6 +149,7 @@ export {
   MapToolButton,
   ProgressControl,
   ScriptHtmlContent,
+  useMapHint,
 
   PasswordRules,
   fetchPasswordPolicy,

@@ -38,7 +38,10 @@ const selectionLayerStyle = new Style({
   stroke: new Stroke({
     color: '#ff0000',
     width: 3,
-  })  
+  }),
+  fill: new Fill({
+    color: 'rgba(0, 0, 0, 0)',
+  })
 });
 
 export default function FeatureInfo({ core, config, actions }) {
