@@ -6,12 +6,12 @@ import { JsonForm, viewerConfigSchema } from '@scalargis/components';
 import { AJV_OPTIONS, FORM_CONFIG, FORM_I18N, control, inlineRefs, objectElements, pick } from './formViewShared';
 import { componentList } from './viewerComponents';
 
-export const HEADER_KEYS = ['title_logo', 'mobile_show_logo', 'embedded_show_logo', 'topbar_right', 'show_menu', 'selected_menu'];
+export const HEADER_KEYS = ['title_logo', 'topbar_title', 'mobile_show_logo', 'embedded_show_logo', 'topbar_right', 'show_menu', 'selected_menu'];
 
 const UISCHEMA = {
   type: 'VerticalLayout',
   elements: [
-    { type: 'Group', label: 'Logótipo', elements: ['title_logo', 'mobile_show_logo', 'embedded_show_logo'].map(control) },
+    { type: 'Group', label: 'Logótipo', elements: ['title_logo', 'topbar_title', 'mobile_show_logo', 'embedded_show_logo'].map(control) },
     ...objectElements({ topbar_right: viewerConfigSchema.properties.topbar_right }),
     { type: 'Group', label: 'Menu principal', elements: ['show_menu', 'selected_menu'].map(control) }
   ]

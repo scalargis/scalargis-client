@@ -110,6 +110,17 @@ function Layout(props) {
     title_logo = t(title_logo, title_logo, {"ns": "custom"});
   }
 
+  let topbarTitle = config?.config_json?.topbar_title || config?.topbar_title || null;
+
+  if (topbarTitle && typeof topbarTitle === 'string') {
+    topbarTitle = t(topbarTitle, topbarTitle, {"ns": "custom"});
+  } else {
+    topbarTitle = null;
+  }
+
+  const topbarTitleComponent = (size[0] > 768 && topbarTitle) ?
+    <div className="layout-topbar-title" title={topbarTitle}><span>{topbarTitle}</span></div> : null
+
   const logoComponent = size[0] > 768 ? <div className="layout-logo">
       <h1><img src={logo} alt={config?.title || ''} /></h1>
       { title_logo ?
@@ -140,7 +151,7 @@ function Layout(props) {
           filterGroups={[]}
         />
 
-        { loaded && mode != 'embedded'&& <AppTopbar onToggleMenu={onToggleMenu} logo={logoComponent} regionComponents={props.topbarRight} /> }
+        { loaded && mode != 'embedded'&& <AppTopbar onToggleMenu={onToggleMenu} logo={logoComponent} title={topbarTitleComponent} regionComponents={props.topbarRight} /> }
         { loaded && mode == 'embedded'&& <AppTopbarEmbedded onToggleMenu={onToggleMenu} logo={logoComponent} regionComponents={props.topbarRight} /> }
 
         <div ref={(el) => sidebar.current = el} 

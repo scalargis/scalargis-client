@@ -8,6 +8,7 @@ export class AppTopbar extends Component {
     static defaultProps = {
         onToggleMenu: null,
         logo: null,
+        title: null,
         regionComponents: null
     }
 
@@ -22,6 +23,7 @@ export class AppTopbar extends Component {
                     <IconMenu style={{"fontSize": "2em"}}/>
                 </UnstyledButton>
                 {this.props.logo}
+                {this.props.title}
                 <div className="layout-topbar-icons topbar-right">
                     {this.props.regionComponents}
                 </div>

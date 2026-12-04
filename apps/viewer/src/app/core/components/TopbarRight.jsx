@@ -19,6 +19,7 @@ function spareRoomFor(bar, strip) {
   let room = bar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
   for (const child of bar.children) {
     if (child === strip) continue;
+    if (child.classList.contains('layout-topbar-title')) continue;
     // The logo is taken out of the row, so it is not competing for the width.
     if (getComputedStyle(child).position === 'absolute') continue;
     room -= child.getBoundingClientRect().width;

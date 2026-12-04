@@ -333,6 +333,7 @@ body .p-dropdown {
   position: unset;
   padding: 1.1em 1.5em 0em 0;
   z-index: 1000;
+  --sg-topbar-logo-width: 345px;
 }
 
 .layout-embedded .layout-topbar {
@@ -359,9 +360,27 @@ body .p-dropdown {
   display: flex; 
   top: 0px; 
   left: 55px; 
-  width: 345px; 
+  width: var(--sg-topbar-logo-width); 
   color: rgb(0, 0, 0); 
   background-color: rgb(237, 240, 245);
+}
+
+.layout-topbar .layout-topbar-title {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 50px;
+  margin-top: -1.1em;
+  margin-left: calc(var(--sg-topbar-logo-width) + 12px);
+  line-height: 50px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: inherit;
+}
+
+.layout-topbar .layout-topbar-title > span {
+  font-size: 15px;
+  font-weight: bold;
 }
 
 .layout-embedded .layout-topbar .layout-logo {

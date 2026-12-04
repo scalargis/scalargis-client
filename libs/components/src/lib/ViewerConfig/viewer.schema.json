@@ -175,6 +175,11 @@
       "description": "URL da imagem que a barra de topo mostra ao lado do título.",
       "type": "string"
     },
+    "topbar_title": {
+      "title": "Título da barra de topo",
+      "description": "Texto que a barra de topo mostra à direita da caixa do logótipo. Esconde-se nos ecrãs estreitos e passa pelas traduções do espaço custom.",
+      "type": "string"
+    },
     "entity": {
       "title": "Entidade",
       "description": "Entidade que o rodapé mostra.",
