@@ -306,19 +306,18 @@ export default function Coordinates({ core, config, actions, dispatch, record })
     })
   }   
   
-  // Returns the magnitude in decimal degrees - the sign comes from the hemisphere
-  // selects. There is no masked input here, so tolerate the parts the user left
-  // out ("8", "8º 30'") and return NaN when there are no degrees to read at all.
-	function convertDMS2DD (dms) {
+  /** Returns the DMS magnitude in decimal degrees, or NaN when it is missing or out of range. */
+	function convertDMS2DD (dms, maxDegrees = 180) {
     const parts = String(dms).replace(/[º°'"]/g, ' ').trim().split(/\s+/);
 
-    const d = parseFloat(parts[0]);
-    const m = parseFloat(parts[1]);
-    const s = parseFloat(parts[2]);
+    const d = Math.abs(parseFloat(parts[0]));
+    const m = isFinite(parseFloat(parts[1])) ? parseFloat(parts[1]) : 0;
+    const s = isFinite(parseFloat(parts[2])) ? parseFloat(parts[2]) : 0;
 
-    if (!isFinite(d)) return NaN;
+    if (!isFinite(d) || m >= 60 || s >= 60) return NaN;
 
-    return Math.abs(d) + (isFinite(m) ? m : 0)/60 + (isFinite(s) ? s : 0)/3600;
+    const value = d + m/60 + s/3600;
+    return value > maxDegrees ? NaN : value;
   }
 
   function convertDD2DMS (deg, is_lon) {
@@ -370,6 +369,66 @@ export default function Coordinates({ core, config, actions, dispatch, record })
     setValue(value);
   }
 
+  /** Formats typed DMS text into the "DDDº MM' SS.SS" mask as the user types. */
+  function maskDegreeMinuteSecond (text, degreeDigits) {
+    const groups = String(text).replace(/,/g, '.').split(/[^\d.]+/);
+    const trailingSeparator = groups.length > 1 && groups[groups.length - 1] === '';
+    if (trailingSeparator) groups.pop();
+    if (groups[0] === '') groups.shift();
+
+    const fields = [];
+    for (const size of [degreeDigits, 2]) {
+      if (!groups.length) break;
+      const group = groups[0].replace(/\./g, '');
+      if (group.length > size) {
+        fields.push(group.slice(0, size));
+        groups[0] = group.slice(size);
+        continue;
+      }
+      groups.shift();
+      const closed = groups.length > 0 || trailingSeparator;
+      fields.push(closed ? group.padStart(size, '0') : group);
+      if (!closed) break;
+    }
+
+    let seconds = null;
+    if (fields.length === 2 && groups.length) {
+      const [whole, ...rest] = groups.join('').split('.');
+      let integer = whole;
+      let decimals = rest.join('');
+      const hasDot = rest.length > 0;
+      if (!hasDot && integer.length > 2) {
+        decimals = integer.slice(2);
+        integer = integer.slice(0, 2);
+      }
+      seconds = integer.slice(0, 2) + (hasDot || decimals ? '.' + decimals.slice(0, 2) : '');
+    }
+
+    let out = fields[0] || '';
+    if (fields.length > 1 || (fields.length === 1 && fields[0].length === degreeDigits && trailingSeparator)) out += 'º ';
+    if (fields.length > 1) out += fields[1];
+    if (seconds !== null || (fields.length === 2 && fields[1].length === 2 && trailingSeparator)) out += "' ";
+    if (seconds !== null) out += seconds;
+    return out;
+  }
+
+  /** Applies the DMS mask to a typed change; deleting a trailing symbol keeps the digits. */
+  function changeDegreeMinuteSecond (text, is_lon) {
+    const previous = is_lon ? dmsLon : dmsLat;
+    const setDraft = is_lon ? setDmsLon : setDmsLat;
+    const degreeDigits = is_lon ? 3 : 2;
+
+    if (text.trim().startsWith('-')) {
+      if (is_lon) setOptLongitude('W'); else setOptLatitude('S');
+    }
+
+    let next = maskDegreeMinuteSecond(text, degreeDigits);
+    if (text.length < previous.length && next === previous) {
+      next = maskDegreeMinuteSecond(previous.replace(/[^\d.]+$/, ''), degreeDigits);
+    }
+    setDraft(next);
+  }
+
   // DMS fields commit on blur: parse the draft into coordX/coordY and write the
   // normalized text back. Unreadable text falls back to the last good value.
   function commitDegreeMinuteSecond (text, is_lon) {
@@ -383,7 +442,7 @@ export default function Coordinates({ core, config, actions, dispatch, record })
       return;
     }
 
-    const value = convertDMS2DD(text);
+    const value = convertDMS2DD(text, is_lon ? 180 : 90);
 
     if (!isFinite(value)) {
       setDraft(formatCoordValue(current, 'dms', is_lon));
@@ -693,7 +752,7 @@ export default function Coordinates({ core, config, actions, dispatch, record })
                   />
                   <TextInput
                     value={dmsLon}
-                    onChange={(e) => setDmsLon(e.target.value)}
+                    onChange={(e) => changeDegreeMinuteSecond(e.target.value, true)}
                     onBlur={(e) => commitDegreeMinuteSecond(e.target.value, true)}
                     placeholder="008º 30' 15.00''"
                     aria-label={t("longitude", "Longitude")}
@@ -713,7 +772,7 @@ export default function Coordinates({ core, config, actions, dispatch, record })
                   />
                   <TextInput
                     value={dmsLat}
-                    onChange={(e) => setDmsLat(e.target.value)}
+                    onChange={(e) => changeDegreeMinuteSecond(e.target.value, false)}
                     onBlur={(e) => commitDegreeMinuteSecond(e.target.value, false)}
                     placeholder="39º 30' 15.00''"
                     aria-label={t("latitude", "Latitude")}
