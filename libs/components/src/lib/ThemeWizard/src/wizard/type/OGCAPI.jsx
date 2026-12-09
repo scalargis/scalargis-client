@@ -118,7 +118,7 @@ export default function OGCAPI(props) {
   const collections = jsonService?.collections;
   const ogcAPIType = data?.ogcAPIType;
   const tileKind = TILE_KIND[ogcAPIType] || null;
-  const tileState = data?.ogcTilesets?.base === data?.ogcBase && data?.ogcTilesets?.type === ogcAPIType
+  const tileState = tileKind && data?.ogcTilesets?.base === data?.ogcBase && data?.ogcTilesets?.type === ogcAPIType
     ? data.ogcTilesets.byId
     : null;
 
