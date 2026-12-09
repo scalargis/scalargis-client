@@ -81,6 +81,8 @@
   "ogcapiSelectType": "Select an API type",
   "ogcapiType": "API type",
   "ogcapiCountTypeCollections": "{{count}} of {{total}} collections",
+  "ogcapiNoTileset": "{{title}}: the service has no tiles that the map can show ({{crs}}).",
+  "ogcapiReadingTilesets": "Reading the tiles",
   "ogcapiTotalFeatures": "Total features to load",
   "ogcapiServerMax": "The server sends up to {{max}} per request; the layer joins several requests. Zoom the map to your area: the layer loads the features of the current view.",
   "ogcapiLargeCollection": "{{title}}: {{count}} features. Loading the whole collection can be slow.",

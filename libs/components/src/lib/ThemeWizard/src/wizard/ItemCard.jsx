@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ActionIcon, Box, Group, Popover, Text } from '@mantine/core';
+import { ActionIcon, Box, Group, Loader, Popover, Text } from '@mantine/core';
 import 'primeicons/primeicons.css';
 
 /** Sends an http URL through the map proxy when the page runs on https. */
@@ -9,8 +9,8 @@ export function viewableUrl(url, proxyUrl, isUrlAppOrigin) {
   return proxyUrl + encodeURIComponent(url);
 }
 
-/** Item title with an optional grey subtitle and a popover that shows the description and the legend. */
-export function ItemCard({ title, subtitle, description, legendUrl }) {
+/** Item title with an optional grey subtitle, a loader, and a popover that shows the description and the legend. */
+export function ItemCard({ title, subtitle, description, legendUrl, busyLabel }) {
 
   const [opened, setOpened] = useState(false);
   const [legendFailed, setLegendFailed] = useState(false);
@@ -38,6 +38,8 @@ export function ItemCard({ title, subtitle, description, legendUrl }) {
             <Text span c="dimmed" fz={12} ml={6} data-item-subtitle style={{ display: 'inline-block', maxWidth: '100%' }}>{subtitle}</Text>
           ) : null}
         </Text>
+
+        {busyLabel ? <Loader size={12} aria-label={busyLabel} data-item-busy /> : null}
 
         {hasDetails ? (
           <Popover

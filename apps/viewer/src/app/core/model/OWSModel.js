@@ -7,6 +7,7 @@ import * as OlExtent from 'ol/extent';
 import { generateRGBA, removeUrlParam, addUrlParam, removeAuthToken } from '../utils';
 import FileSaver from 'file-saver';
 import proj4 from 'proj4';
+import { pickOgcTileSet, tilesetsUrlOf } from './ogcTileSet';
 
 
 const getCRSCode = (val) => {
@@ -1051,43 +1052,20 @@ export const ogcapiStyleLegendUrl = (stylesJson, stylesUrl, defaultStyle) => {
   return link ? ogcapiAbsoluteHref(link.href, stylesUrl) : null;
 }
 
-/** Build the vector tileset document URL for one feature collection. */
-const ogcapiVectorTilesUrl = (collection, serviceUrl, tileMatrixSet = 'WebMercatorQuad') => {
-  const links = collection?.links || [];
-  const tilesLink = links.find(l => (l.rel || '').toLowerCase().includes('tileset'));
-  let base = tilesLink?.href || null;
-
-  if (!base && collection?.id) {
-    base = serviceUrl.replace(/\/+$/, '') + '/collections/' + collection.id + '/tiles';
-  }
-  if (!base) return null;
-
-  if (!/^https?:\/\//i.test(base)) {
-    try { base = new URL(base, serviceUrl).toString(); } catch (e) { /* keep relative href */ }
-  }
-  base = base.split('?')[0].replace(/\/+$/, '');
-  return base + '/' + tileMatrixSet + '?f=json';
-}
-
-/**
- * Parse an OGC API /collections response to viewer themes.
- *
- * options.featureRender picks the layer type for feature collections:
- * 'features' (default, query + identify) or 'tiles' (OGC vector tiles).
- * Map collections always build as OGC API Maps rendered images.
- */
+/** Parse an OGC API /collections response to viewer themes; options.tiles 'map' or 'vector' builds tile themes from options.tilesets. */
 export const convertOGCAPI2Themes = (collectionsJson, serviceUrl, options = {}) => {
   const result = [];
   const collections = collectionsJson?.collections || [];
-  const asTiles = options.featureRender === 'tiles';
+  const tileKind = options.tiles === 'map' || options.tiles === 'vector' ? options.tiles : null;
 
   collections.forEach(coll => {
-    const type = detectOGCAPICollectionType(coll);
+    const type = tileKind ? 'tiles' : detectOGCAPICollectionType(coll);
 
     let theme = null;
 
-    if (type === 'features' && asTiles) {
-      const url = ogcapiVectorTilesUrl(coll, serviceUrl);
+    if (tileKind) {
+      const picked = options.tilesets?.[coll.id];
+      const url = picked?.url || tilesetsUrlOf(coll, serviceUrl, tileKind);
       if (!url) return;
       theme = {
         id: uuidv4(),
@@ -1096,13 +1074,17 @@ export const convertOGCAPI2Themes = (collectionsJson, serviceUrl, options = {}) 
         active: false,
         open: false,
         opacity: 1,
-        type: 'OGCVectorTile',
+        type: tileKind === 'vector' ? 'OGCVectorTile' : 'OGCMapTile',
         url,
-        style_color: generateRGBA(),
-        style_stroke_color: generateRGBA(),
-        style_stroke_width: 1,
         children: []
       };
+      if (picked?.projection) theme.projection = picked.projection;
+      if (picked?.mediaType) theme.mediaType = picked.mediaType;
+      if (tileKind === 'vector') {
+        theme.style_color = generateRGBA();
+        theme.style_stroke_color = generateRGBA();
+        theme.style_stroke_width = 1;
+      }
     } else if (type === 'features') {
       const url = ogcapiItemsUrl(coll, serviceUrl);
       if (!url) return;
@@ -1437,5 +1419,7 @@ export default {
   ogcapiCollectionLegendUrl,
   ogcapiStylesUrl,
   ogcapiStyleLegendUrl,
+  pickOgcTileSet,
+  tilesetsUrlOf,
   createGroup
 }

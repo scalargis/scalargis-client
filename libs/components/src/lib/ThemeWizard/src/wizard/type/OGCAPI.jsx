@@ -17,6 +17,7 @@ import {
 } from './../ogcapiUtils';
 
 const LARGE_COLLECTION = 10000;
+const TILE_KIND = { mapTiles: 'map', vectorTiles: 'vector' };
 
 /** Sends a URL through the map proxy when the context asks for it. */
 function proxied(url, ctx) {
@@ -29,6 +30,12 @@ function itemsUrlsOf(collections, base) {
     const link = c.links.find((l) => /geo\+json/i.test(l.type || '')) || c.links[0];
     return [c.id, link.href.split('?')[0]];
   }));
+}
+
+/** Returns the collections that a tile type lists: those with a tileset link of the type, else all of them. */
+function tileCollections(collections, type, base) {
+  const linked = filterCollectionsByType(collections, type, base);
+  return linked.length ? linked : collections || [];
 }
 
 /** Fetches a URL as JSON with f=json, or throws. */
@@ -89,13 +96,19 @@ export default function OGCAPI(props) {
   patchRef.current = patchData;
   const itemsRef = useRef(data?.dataitems);
   itemsRef.current = data?.dataitems;
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const tilesetsRef = useRef(data?.ogcTilesets);
+  const setSelectedRef = useRef(props.setSelected);
+  setSelectedRef.current = props.setSelected;
 
   const isUrlAppOrigin = props.Models.Utils.isUrlAppOrigin;
   const proxyUrl = props.core?.MAP_PROXY_URL;
   const useProxy = !!data?.ogcUseProxy;
   const fetchCtx = useMemo(() => ({ useProxy, proxyUrl, isUrlAppOrigin }), [useProxy, proxyUrl, isUrlAppOrigin]);
 
-  const mapCode = props.mainMap?.getView?.().getProjection?.().getCode?.();
+  const mapProjection = props.mainMap?.getView?.().getProjection?.();
+  const mapCode = mapProjection?.getCode?.();
   const mapSrid = useMemo(() => {
     const n = mapCode ? parseInt(String(mapCode).split(':')[1], 10) : NaN;
     return Number.isFinite(n) ? n : null;
@@ -104,6 +117,10 @@ export default function OGCAPI(props) {
   const jsonService = data?.state?.jsonService;
   const collections = jsonService?.collections;
   const ogcAPIType = data?.ogcAPIType;
+  const tileKind = TILE_KIND[ogcAPIType] || null;
+  const tileState = data?.ogcTilesets?.base === data?.ogcBase && data?.ogcTilesets?.type === ogcAPIType
+    ? data.ogcTilesets.byId
+    : null;
 
   const ogcTypeList = useMemo(() => [
     { value: 'maps', label: t("ogcapiMaps", "OGC API - Maps") },
@@ -120,7 +137,8 @@ export default function OGCAPI(props) {
     const options = {
       use_proxy: false,
       strategy: data.ogcLoadAll ? 'all' : 'bbox',
-      featureRender: ogcAPIType === 'vectorTiles' ? 'tiles' : 'features',
+      tiles: tileKind || undefined,
+      tilesets: tileKind ? Object.fromEntries(Object.entries(tileState || {}).filter(([, v]) => v.status === 'ok')) : undefined,
       tiled: !!data.ogcTiled,
       maxFeatures: data?.maxFeatures || 500,
       pageSize: data?.ogcLimit?.base === data.ogcBase ? data?.ogcLimit?.max : undefined,
@@ -130,7 +148,9 @@ export default function OGCAPI(props) {
       mapSrid
     };
 
-    const filtered = filterCollectionsByType(collections, ogcAPIType, data.ogcBase);
+    const filtered = tileKind
+      ? tileCollections(collections, ogcAPIType, data.ogcBase)
+      : filterCollectionsByType(collections, ogcAPIType, data.ogcBase);
 
     const dataitems = Models.OWSModel.convertOGCAPI2Themes(
       { ...jsonService, collections: filtered },
@@ -138,10 +158,19 @@ export default function OGCAPI(props) {
       options
     );
 
-    const ids = new Map((itemsRef.current || []).map((i) => [`${i.type}|${i.url}`, i.id]));
+    const collectionOf = new Map();
+    if (tileKind) {
+      filtered.forEach((c) => {
+        collectionOf.set(Models.OWSModel.tilesetsUrlOf(c, data.ogcBase, tileKind), c.id);
+        if (tileState?.[c.id]?.url) collectionOf.set(tileState[c.id].url, c.id);
+      });
+    }
+    const keyOf = (i) => `${i.type}|${collectionOf.get(i.url) ?? i.url}`;
+    const ids = new Map((itemsRef.current || []).map((i) => [keyOf(i), i.id]));
     const used = new Set();
     dataitems.forEach((i) => {
-      const id = ids.get(`${i.type}|${i.url}`);
+      if (tileKind) i.ogc_collection = collectionOf.get(i.url);
+      const id = ids.get(keyOf(i));
       if (id && !used.has(id)) {
         i.id = id;
         used.add(id);
@@ -149,7 +178,7 @@ export default function OGCAPI(props) {
     });
 
     patchData({ dataitems });
-  }, [ogcAPIType, data?.ogcTiled, data?.ogcLoadAll, data?.ogcBase, data?.maxFeatures, data?.ogcLimit, data?.ogcLegends, collections, mapSrid]);
+  }, [ogcAPIType, data?.ogcTiled, data?.ogcLoadAll, data?.ogcBase, data?.maxFeatures, data?.ogcLimit, data?.ogcLegends, data?.ogcTilesets, collections, mapSrid]);
 
   const limitBase = data?.ogcLimit?.base;
   const ogcBase = data?.ogcBase;
@@ -192,6 +221,48 @@ export default function OGCAPI(props) {
   }, [ogcAPIType, ogcBase, collections, legendsBase, fetchCtx, OWSModel]);
 
   useEffect(() => {
+    if (!tileKind || !ogcBase || !collections) return;
+    const latest = tilesetsRef.current;
+    const byId = { ...((latest?.base === ogcBase && latest?.type === ogcAPIType ? latest.byId : tileState) || {}) };
+    const refused = (data?.dataitems || []).filter((i) => selected?.[i.id]?.checked && byId[i.ogc_collection]?.status === 'none');
+    if (refused.length) {
+      setSelectedRef.current((prev) => {
+        const next = { ...prev };
+        refused.forEach((i) => delete next[i.id]);
+        return next;
+      });
+    }
+    const asks = (data?.dataitems || [])
+      .filter((i) => selected?.[i.id]?.checked && i.ogc_collection && !byId[i.ogc_collection])
+      .map((i) => collections.find((c) => c.id === i.ogc_collection))
+      .filter(Boolean);
+    if (!asks.length) return;
+    const stamp = { base: ogcBase, type: ogcAPIType };
+    asks.forEach((c) => { byId[c.id] = { status: 'loading' }; });
+    tilesetsRef.current = { ...stamp, byId };
+    patchRef.current({ ogcTilesets: tilesetsRef.current });
+    asks.forEach((c) => {
+      OWSModel.pickOgcTileSet(c, ogcBase, tileKind, mapProjection, (u) => getJson(u, fetchCtx))
+        .catch(() => null)
+        .then((picked) => {
+          const current = tilesetsRef.current;
+          if (current?.base !== stamp.base || current?.type !== stamp.type) return;
+          const entry = picked ? { status: 'ok', ...picked } : { status: 'none' };
+          tilesetsRef.current = { ...stamp, byId: { ...current.byId, [c.id]: entry } };
+          patchRef.current({ ogcTilesets: tilesetsRef.current });
+          if (!picked) {
+            const item = (dataRef.current?.dataitems || []).find((i) => i.ogc_collection === c.id);
+            if (item) setSelectedRef.current((prev) => {
+              const next = { ...prev };
+              delete next[item.id];
+              return next;
+            });
+          }
+        });
+    });
+  }, [tileKind, ogcBase, ogcAPIType, collections, selected, data?.dataitems, tileState, mapProjection, fetchCtx, OWSModel]);
+
+  useEffect(() => {
     if (ogcAPIType !== 'features') return;
     const items = (data?.dataitems || []).filter((i) => selected?.[i.id]?.checked && i.url && !asked.current.has(i.url));
     items.forEach((item) => {
@@ -216,14 +287,16 @@ export default function OGCAPI(props) {
         return (
           <ItemCard
             title={item.title}
+            subtitle={tileState?.[item.ogc_collection]?.status === 'ok' ? (tileState[item.ogc_collection].projection || mapCode) : null}
             description={item.description}
             legendUrl={item.legend_url ? viewableUrl(proxied(item.legend_url, fetchCtx), proxyUrl, isUrlAppOrigin) : null}
+            busyLabel={tileState?.[item.ogc_collection]?.status === 'loading' ? t("ogcapiReadingTilesets", "A ler as quadrículas") : null}
           />
         );
       }
       return <span>{itemData?.content}</span>;
     });
-  }, [data?.dataitems, setItemRenderer, fetchCtx, proxyUrl, isUrlAppOrigin]);
+  }, [data?.dataitems, setItemRenderer, fetchCtx, proxyUrl, isUrlAppOrigin, tileState, mapCode, t]);
 
   /** Loads the collections of the OGC API service. */
   const loadCollections = () => {
@@ -254,7 +327,9 @@ export default function OGCAPI(props) {
           ogcAPIType: null,
           ogcLimit: null,
           ogcLegends: null,
+          ogcTilesets: null,
         });
+        tilesetsRef.current = null;
         setMatched({});
         asked.current = new Set();
         setSelected({});
@@ -285,6 +360,9 @@ export default function OGCAPI(props) {
   const serverMax = ogcAPIType === 'features' && data?.ogcLimit?.base === data?.ogcBase
     ? [...new Set((ticked.length ? ticked.map((i) => i.page_size) : [data?.ogcLimit?.max]).filter(Boolean))].sort((a, b) => a - b).join(', ')
     : null;
+  const noTileset = tileKind
+    ? (data?.dataitems || []).filter((i) => tileState?.[i.ogc_collection]?.status === 'none')
+    : [];
   const large = ogcAPIType === 'features'
     ? ticked
       .filter((i) => matched[i.url] > LARGE_COLLECTION)
@@ -402,6 +480,12 @@ export default function OGCAPI(props) {
           </Accordion.Item>
         </Accordion>
       )}
+
+      {noTileset.map((i) => (
+        <Alert key={i.id} color="warning" py="xs" mt="sm" icon={<IconInfoCircle />} data-ogc-no-tileset>
+          {t("ogcapiNoTileset", "{{title}}: o serviço não tem quadrículas que o mapa possa mostrar ({{crs}}).", { title: i.title, crs: mapCode })}
+        </Alert>
+      ))}
 
       {hasService && ogcAPIType && (
         <Alert color="informative" py="xs" mt="sm" icon={<IconInfoCircle />}>

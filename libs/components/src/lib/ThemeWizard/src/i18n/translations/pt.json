@@ -81,6 +81,8 @@
   "ogcapiSelectType": "Selecione um tipo de API",
   "ogcapiType": "Tipo de API",
   "ogcapiCountTypeCollections": "{{count}} de {{total}} coleções",
+  "ogcapiNoTileset": "{{title}}: o serviço não tem quadrículas que o mapa possa mostrar ({{crs}}).",
+  "ogcapiReadingTilesets": "A ler as quadrículas",
   "ogcapiTotalFeatures": "Total de elementos a carregar",
   "ogcapiServerMax": "O servidor envia até {{max}} por pedido; a camada junta vários pedidos. Aproxime o mapa da zona de interesse: a camada carrega os elementos da vista atual.",
   "ogcapiLargeCollection": "{{title}}: {{count}} elementos. Carregar toda a coleção pode ser lento.",

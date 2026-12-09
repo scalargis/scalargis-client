@@ -1,7 +1,8 @@
 import { useContext, useEffect, useRef } from "react";
 import OLTileLayer from "ol/layer/Tile";
-import OlSourceOGCMapTile from "ol/source/OGCMapTile";
+import OlSourceTileImage from "ol/source/TileImage";
 import AppContext from "../../../AppContext";
+import { readOgcTileSet } from "../../model/ogcTileSet";
 
 const OGCMapTileLayer = ({ config, source, group, checked }) => {
 
@@ -15,18 +16,30 @@ const OGCMapTileLayer = ({ config, source, group, checked }) => {
       source.setAttributions(config.attributions);
     }
 
-    const options = { url: config.url };
-    if (config.projection) options.projection = config.projection;
-    if (config.mediaType) options.mediaType = config.mediaType;
-    if (config.attributions) options.attributions = config.attributions;
+    let cancelled = false;
 
     layer.current = new OLTileLayer({
       ...config,
-      source: source ? source : new OlSourceOGCMapTile(options)
+      source: source || null
     });
     group.getLayers().push(layer.current);
 
+    if (!source) {
+      readOgcTileSet(config.url, { mediaType: config.mediaType, projection: config.projection })
+        .then((info) => {
+          if (cancelled) return;
+          layer.current.setSource(new OlSourceTileImage({
+            projection: info.projection,
+            tileGrid: info.grid,
+            tileUrlFunction: info.urlFunction,
+            attributions: config.attributions
+          }));
+        })
+        .catch((e) => console.error(`OGC API tileset ${config.url}: ${e.message}`));
+    }
+
     return () => {
+      cancelled = true;
       group.getLayers().remove(layer.current);
     };
 

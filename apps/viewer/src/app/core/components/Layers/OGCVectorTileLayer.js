@@ -2,13 +2,14 @@ import { useContext, useEffect, useRef } from "react";
 import OlFormatMVT from 'ol/format/MVT';
 import OlFormatGeoJSON from 'ol/format/GeoJSON';
 import OlVectorTileLayer from 'ol/layer/VectorTile';
-import OlSourceOGCVectorTile from 'ol/source/OGCVectorTile.js';
+import OlSourceVectorTile from 'ol/source/VectorTile';
 import TileState from 'ol/TileState';
 import OlStyleStyle from "ol/style/Style";
 import OlStyleStroke from "ol/style/Stroke";
 import OlStyleFill from "ol/style/Fill";
 import OlStyleCircle from "ol/style/Circle";
 import AppContext from "../../../AppContext";
+import { readOgcTileSet } from "../../model/ogcTileSet";
 import { getResolutionForScale } from '../../model/MapModel';
 
 /** Vector tile style from the shared WFS/Features style fields. */
@@ -78,14 +79,27 @@ const OGCVectorTileLayer = ({ config, source, group, checked }) => {
       source.setAttributions(config.attributions);
     }
 
-    const options = { url: config.url };
+    let cancelled = false;
 
-    let format = new OlFormatMVT();
-    if (config.mediaType === "application/geo+json") format = new OlFormatGeoJSON();
-
-    options.format = format;
-    if (config.mediaType) options.mediaType = config.mediaType;
-    if (config.attributions) options.attributions = config.attributions;
+    const tileLoadFunction = (tile, url) => {
+      tile.setLoader((extent, resolution, projection) => {
+        queue.push(async () => {
+          try {
+            const data = await fetchWithRetry(url);
+            const format = tile.getFormat();
+            tile.setFeatures(
+              format.readFeatures(data, {
+                extent,
+                featureProjection: projection,
+              })
+            );
+          } catch {
+            tile.setState(TileState.ERROR);
+          }
+        });
+        runNext();
+      });
+    };
 
     layer.current = new OlVectorTileLayer({
       ...config,
@@ -93,30 +107,26 @@ const OGCVectorTileLayer = ({ config, source, group, checked }) => {
       updateWhileAnimating: false,
       updateWhileInteracting: false,
       visible: config.active,
-      source: source ? source : new OlSourceOGCVectorTile({
-        ...options,
-        tileLoadFunction: (tile, url) => {
-          tile.setLoader((extent, resolution, projection) => {
-            queue.push(async () => {
-              try {
-                const data = await fetchWithRetry(url);
-                const format = tile.getFormat();
-                tile.setFeatures(
-                  format.readFeatures(data, {
-                    extent,
-                    featureProjection: projection,
-                  })
-                );
-              } catch {
-                tile.setState(TileState.ERROR);
-              }
-            });
-            runNext();
-          });
-        }
-      }),
+      source: source || null,
       ...(hasStyle(config) ? { style: buildStyle(config) } : {})
     });
+
+    if (!source) {
+      readOgcTileSet(config.url, { mediaType: config.mediaType, projection: config.projection })
+        .then((info) => {
+          if (cancelled) return;
+          const mvt = /mapbox-vector-tile|mvt/i.test(config.mediaType || info.mediaType || '');
+          layer.current.setSource(new OlSourceVectorTile({
+            format: mvt ? new OlFormatMVT() : new OlFormatGeoJSON(),
+            projection: info.projection,
+            tileGrid: info.grid,
+            tileUrlFunction: info.urlFunction,
+            tileLoadFunction,
+            attributions: config.attributions
+          }));
+        })
+        .catch((e) => console.error(`OGC API tileset ${config.url}: ${e.message}`));
+    }
 
     if (config.min_resolution) layer.current.setMinResolution(config.min_resolution);
     if (config.max_resolution) layer.current.setMaxResolution(config.max_resolution);
@@ -130,6 +140,7 @@ const OGCVectorTileLayer = ({ config, source, group, checked }) => {
     group.getLayers().push(layer.current);
 
     return () => {
+      cancelled = true;
       group.getLayers().remove(layer.current);
     };
 

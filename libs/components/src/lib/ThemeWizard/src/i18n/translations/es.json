@@ -81,6 +81,8 @@
   "ogcapiSelectType": "Seleccione un tipo de API",
   "ogcapiType": "Tipo de API",
   "ogcapiCountTypeCollections": "{{count}} de {{total}} colecciones",
+  "ogcapiNoTileset": "{{title}}: el servicio no tiene teselas que el mapa pueda mostrar ({{crs}}).",
+  "ogcapiReadingTilesets": "Leyendo las teselas",
   "ogcapiTotalFeatures": "Total de elementos a cargar",
   "ogcapiServerMax": "El servidor envía hasta {{max}} por petición; la capa junta varias peticiones. Acerque el mapa a la zona de interés: la capa carga los elementos de la vista actual.",
   "ogcapiLargeCollection": "{{title}}: {{count}} elementos. Cargar toda la colección puede ser lento.",
