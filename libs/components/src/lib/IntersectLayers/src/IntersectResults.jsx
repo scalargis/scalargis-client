@@ -253,7 +253,7 @@ export default function IntersectResults(props) {
 
         let header = intersectConfig.header;
         header = i18n.translateValue(header, header);
-        header = props?.title && header ? `${props?.title} - ${header}` : props?.title || header || "Interseção de Temas";
+        header = props?.title && header && props.title !== header ? `${props.title} - ${header}` : props?.title || header || "Interseção de Temas";
 
         if (viewer?.dialogWindows?.length > 0) {
             const dw = viewer.dialogWindows.find(w => w.key === key);
