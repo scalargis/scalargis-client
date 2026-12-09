@@ -13,6 +13,7 @@ import { TextInput as CustomTextInput} from '@scalargis/ui';
 import {
   filterCollectionsByType,
   itemsLimitOf,
+  REL,
   serviceBase,
 } from './../ogcapiUtils';
 
@@ -32,10 +33,12 @@ function itemsUrlsOf(collections, base) {
   }));
 }
 
-/** Returns the collections that a tile type lists: those with a tileset link of the type, else all of them. */
+const TILESET_RELS = [...REL.mapTiles, ...REL.vectorTiles];
+
+/** Returns the collections that a tile type lists: those with a tileset link of the type, or all of them when the service gives no tileset link. */
 function tileCollections(collections, type, base) {
-  const linked = filterCollectionsByType(collections, type, base);
-  return linked.length ? linked : collections || [];
+  const anyTilesetLink = (collections || []).some((c) => (c.links || []).some((l) => TILESET_RELS.includes(l.rel)));
+  return anyTilesetLink ? filterCollectionsByType(collections, type, base) : collections || [];
 }
 
 /** Fetches a URL as JSON with f=json, or throws. */
@@ -483,7 +486,9 @@ export default function OGCAPI(props) {
 
       {noTileset.map((i) => (
         <Alert key={i.id} color="warning" py="xs" mt="sm" icon={<IconInfoCircle />} data-ogc-no-tileset>
-          {t("ogcapiNoTileset", "{{title}}: o serviço não tem quadrículas que o mapa possa mostrar ({{crs}}).", { title: i.title, crs: mapCode })}
+          {tileKind === 'vector'
+            ? t("ogcapiNoVectorTileset", "{{title}}: o serviço não tem quadrículas vetoriais em {{crs}}.", { title: i.title, crs: mapCode })
+            : t("ogcapiNoMapTileset", "{{title}}: o serviço não tem quadrículas de mapa desta coleção.", { title: i.title })}
         </Alert>
       ))}
 
