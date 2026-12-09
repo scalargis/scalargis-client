@@ -1,5 +1,5 @@
 /// <reference types='vitest' />
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin';
 import { nxCopyAssetsPlugin } from '@nx/vite/plugins/nx-copy-assets.plugin';
@@ -12,6 +12,24 @@ const baseUrl = process.env.VITE_APP_BASE_URL || '';
 const proxyUrl = hostDev + baseUrl;
 
 const sourcemap = process.env.SOURCEMAP === 'true' ? true : false;
+
+/** Drops the image meta tags when VITE_APP_OG_IMAGE is not set. */
+function ogImagePlugin(): Plugin {
+  let ogImage = '';
+  return {
+    name: 'og-image',
+    configResolved(config) {
+      ogImage = config.env.VITE_APP_OG_IMAGE || '';
+    },
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html: string) {
+        if (ogImage) return html;
+        return html.replace(/^[ \t]*<meta [^>]*%VITE_APP_OG_IMAGE%[^>]*>\r?\n/gm, '');
+      },
+    },
+  };
+}
 
 // Load user proxy config
 function loadUserProxyConfig() {
@@ -100,7 +118,7 @@ export default defineConfig(() => {
       port: 4300,
       host: 'localhost',
     },
-    plugins: [react(), nxViteTsPaths(), nxCopyAssetsPlugin(['*.md'])],
+    plugins: [react(), nxViteTsPaths(), nxCopyAssetsPlugin(['*.md']), ogImagePlugin()],
     // Uncomment this if you are using workers.
     // worker: {
     //  plugins: [ nxViteTsPaths() ],
