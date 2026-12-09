@@ -946,6 +946,11 @@ export function layout_toggle_menu(isDesktop) {
         dispatch(layout_toggle_staticmenu())
       }
     } else {
+      const { viewer } = getState().root;
+      if (!viewer.mobileMenuActive && viewer.config_json && !viewer.config_json.selected_menu) {
+        const first = (viewer.config_json.components || []).find(c => c.target === 'mainmenu' && !c.section);
+        if (first) dispatch(viewer_set_selectedmenu(first.id));
+      }
       dispatch(layout_toggle_mobilemenu())
     }
   }
