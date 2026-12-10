@@ -949,7 +949,10 @@ export function layout_toggle_menu(isDesktop) {
       const { viewer } = getState().root;
       if (!viewer.mobileMenuActive && viewer.config_json && !viewer.config_json.selected_menu) {
         const first = (viewer.config_json.components || []).find(c => c.target === 'mainmenu' && !c.section);
-        if (first) dispatch(viewer_set_selectedmenu(first.id));
+        if (first) {
+          dispatch(viewer_set_selectedmenu(first.id));
+          if (viewer.layoutMode === 'static' && viewer.staticMenuInactive) dispatch(layout_toggle_staticmenu());
+        }
       }
       dispatch(layout_toggle_mobilemenu())
     }
