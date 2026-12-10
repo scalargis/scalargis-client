@@ -13,19 +13,19 @@ const proxyUrl = hostDev + baseUrl;
 
 const sourcemap = process.env.SOURCEMAP === 'true' ? true : false;
 
-/** Drops the image meta tags when VITE_APP_OG_IMAGE is not set. */
+/** Fills the image meta tags with VITE_APP_OG_IMAGE, or with the default preview image of the app when the key is empty. */
 function ogImagePlugin(): Plugin {
   let ogImage = '';
   return {
     name: 'og-image',
     configResolved(config) {
-      ogImage = config.env.VITE_APP_OG_IMAGE || '';
+      const base = config.base.endsWith('/') ? config.base : config.base + '/';
+      ogImage = config.env.VITE_APP_OG_IMAGE || `${base}og-default.png`;
     },
     transformIndexHtml: {
       order: 'pre',
       handler(html: string) {
-        if (ogImage) return html;
-        return html.replace(/^[ \t]*<meta [^>]*%VITE_APP_OG_IMAGE%[^>]*>\r?\n/gm, '');
+        return html.replaceAll('%VITE_APP_OG_IMAGE%', ogImage);
       },
     },
   };
