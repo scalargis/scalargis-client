@@ -6,6 +6,7 @@ import OlWKT from "ol/format/WKT";
 import OlFeature from 'ol/Feature';
 
 import { i18n } from '../../components';
+import { getAppRootPath } from '../../utils/common';
 
 import ResultsTablesTabs from './components/ResultsTablesTabs';
 
@@ -104,7 +105,7 @@ export default function IntersectResults(props) {
     }
 
     const exportResults = (format) => {
-        let url = '/spatial_toolbox/api/intersect';
+        let url = `${getAppRootPath()}/spatial_toolbox/api/intersect`;
         if (intersectConfig?.apiUrl) {
             url = intersectConfig.apiUrl;
         }

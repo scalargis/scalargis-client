@@ -22,6 +22,7 @@ import OL3Parser from 'jsts/org/locationtech/jts/io/OL3Parser';
 import {BufferOp} from 'jsts/org/locationtech/jts/operation/buffer';
 
 import { i18n, DrawingToolbar } from '../../components';
+import { getAppRootPath } from '../../utils/common';
 
 import IntersectResults from './IntersectResults';
 
@@ -190,7 +191,7 @@ export default function IntersectForm(props) {
   }
 
   const doSearch = (props) => {
-    let url = '/spatial_toolbox/api';
+    let url = `${getAppRootPath()}/spatial_toolbox/api`;
     let path = 'intersect';
     if (intersectConfig?.apiUrl) {
       url = intersectConfig.apiUrl;
