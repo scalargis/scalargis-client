@@ -232,6 +232,11 @@
             "title": "Margem do zoom",
             "description": "Margem à volta dos resultados no zoom, em unidades do mapa.",
             "type": "number"
+          },
+          "zoom_min_scale": {
+            "title": "Escala mínima do zoom",
+            "description": "Denominador da escala mínima do zoom aos resultados, por exemplo 100 para 1:100. O zoom nunca aproxima mais do que esta escala e o elemento fica ao centro.",
+            "type": "number"
           }
         }
       }

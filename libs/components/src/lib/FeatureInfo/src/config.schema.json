@@ -16,6 +16,11 @@
       "description": "Título do painel, traduzido. Sem valor, usa o título do componente.",
       "type": "string"
     },
+    "zoom_min_scale": {
+      "title": "Escala mínima do zoom",
+      "description": "Denominador da escala mínima do botão Aproximar ao elemento, por exemplo 100 para 1:100. O zoom nunca aproxima mais do que esta escala e o elemento fica ao centro.",
+      "type": "number"
+    },
     "expand_menu": {
       "title": "Expandir o menu",
       "description": "Com true, o menu lateral expande quando o painel abre num ecrã grande.",

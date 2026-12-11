@@ -9,10 +9,12 @@ import parse from 'html-react-parser';
 
 import { i18n } from '../../components';
 
+import { applyMinScale } from '../../utils/mapTools';
+
 import { getFeatureById } from './service';
 
 export default function SearchLayerResults(props) {
-  const { core, viewer, auth, actions, dispatch, mainMap, layer, searchConfig, doSearch, results } = props;
+  const { core, viewer, auth, actions, dispatch, mainMap, Models, layer, searchConfig, doSearch, results } = props;
   const { publish, subscribe } = props.pubsub ? props.pubsub : {};
 
   const [data, setData] = useState([]);
@@ -70,6 +72,7 @@ export default function SearchLayerResults(props) {
         extent[2] + bufferValue,
         extent[3] + bufferValue
       ];
+      extent = applyMinScale(extent, mainMap, searchConfig?.zoom_min_scale, Models?.MapModel?.getResolutionForScale);
       dispatch(actions.map_set_extent(olGetCenter(extent), extent));
     }
   }
@@ -96,7 +99,7 @@ export default function SearchLayerResults(props) {
               const feature = new OlFeature({...rowData, geometry: geom});
               feature.setId(rowData.id_);
               layer.current.getSource().addFeature(feature);
-              zoomLayerFeatures();
+              zoomLayerFeatures(searchConfig?.zoom_buffer);
             }
           }}>
           <IconSearch />

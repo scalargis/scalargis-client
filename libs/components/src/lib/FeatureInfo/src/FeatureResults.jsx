@@ -9,6 +9,8 @@ import convert from 'convert';
 
 import { i18n, ScriptHtmlContent } from '../../components';
 
+import { applyMinScale } from '../../utils/mapTools';
+
 import { MAPCONTROL_NAME } from './utils';
 
 
@@ -74,11 +76,12 @@ export default function FeatureResults({ core, config, features, layers, actions
   // Zoom to feature
   function zoomFeature(feat) {
     if (feat.getGeometry()) {
-      const extent = feat.getGeometry().getExtent();
+      let extent = feat.getGeometry().getExtent();
       //extent validation
       if (!extent) return;
       if (!extent.length) return;
       if (extent[0] === Infinity) return;
+      extent = applyMinScale(extent, mainMap, record?.config_json?.zoom_min_scale, Models.MapModel?.getResolutionForScale);
       //zoom to extent
       const center = [extent[0] + (extent[2] - extent[0])/2, extent[1] + (extent[3] - extent[1])/2]
       dispatch(actions.map_set_extent(center, extent));
