@@ -50,6 +50,7 @@
   "degrees": "Graus",
   "minutes": "Minutos",
   "seconds": "Segundos",
+  "degreesDecimalMinutes": "Graus / Minutos decimais (SIRESP)",
   "noResultsFound": "Não foram encontrados resultados",
   "noResults": "Sem resultados",
   "identifyElements": "Identificar Elementos",

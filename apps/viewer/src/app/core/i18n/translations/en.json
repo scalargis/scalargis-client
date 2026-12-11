@@ -50,6 +50,7 @@
   "degrees": "Degrees",
   "minutes": "Minutes",
   "seconds": "Seconds",
+  "degreesDecimalMinutes": "Degrees / Decimal minutes",
   "noResultsFound": "No results found",
   "noResults": "No results",
   "identifyElements": "Identify Elements",

@@ -50,6 +50,7 @@
   "degrees": "Grados",
   "minutes": "Minutos",
   "seconds": "Segundos",
+  "degreesDecimalMinutes": "Grados / Minutos decimales",
   "noResultsFound": "No se han encontrado resultados",
   "noResults": "Sin resultados",
   "identifyElements": "Identificación de elementos",

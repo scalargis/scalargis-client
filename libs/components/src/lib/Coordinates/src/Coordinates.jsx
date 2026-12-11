@@ -256,7 +256,7 @@ export default function Coordinates({ core, config, actions, dispatch, record })
     if (!isFinite(x) || !isFinite(y)) return;
 
     // Degree fields hold the magnitude only - the hemisphere selects carry the sign.
-    if (['dms', 'dd'].includes(units)) {
+    if (['dms', 'dm', 'dd'].includes(units)) {
       if (optLongitude === 'W' && x > 0) x = x * -1;
       if (optLatitude === 'S' && y > 0) y = y * -1;
     }
@@ -320,28 +320,30 @@ export default function Coordinates({ core, config, actions, dispatch, record })
     return value > maxDegrees ? NaN : value;
   }
 
+  /** Formats decimal degrees as "DDDº MM' SS.SS''". */
   function convertDD2DMS (deg, is_lon) {
-      let val = null;
+    const total = Math.round(Math.abs(deg) * 360000);
+    const d = String(Math.floor(total / 360000)).padStart(is_lon ? 3 : 2, '0');
+    const m = String(Math.floor((total % 360000) / 6000)).padStart(2, '0');
+    const s = ((total % 6000) / 100).toFixed(2).padStart(5, '0');
+    return `${d}º ${m}' ${s}''`;
+  }
 
-      const d = Math.floor(Math.abs(deg));
-      const minfloat = (Math.abs(deg)-d)*60;
-      const m = Math.floor(minfloat);
-      const secfloat = (minfloat-m)*60;
-      const s = parseFloat(Math.round(secfloat * 100) / 100).toFixed(2);
-
-      if (is_lon) {
-          val = ("000" + Math.abs(d)).slice(-3) + "º " + ("00" + m).slice(-2) + "' " + ("0000" + s).slice(-5) + "''";
-      } else {
-          val = ("00" + Math.abs(d)).slice(-2) + "º " + ("00" + m).slice(-2) + "' " + ("0000" + s).slice(-5) + "''";
-      }
-
-      return  val;
+  /** Formats decimal degrees as "DDDº MM.MMMMM'". */
+  function convertDD2DM (deg, is_lon) {
+    const total = Math.round(Math.abs(deg) * 6000000);
+    const d = String(Math.floor(total / 6000000)).padStart(is_lon ? 3 : 2, '0');
+    const m = ((total % 6000000) / 100000).toFixed(5).padStart(8, '0');
+    return `${d}º ${m}'`;
   }
 
   function formatCoordValue (value, units, is_lon) {
     if (value == null || value === '') return '';
     if (units === 'dms') {
       return convertDD2DMS(value, is_lon);
+    }
+    if (units === 'dm') {
+      return convertDD2DM(value, is_lon);
     }
     if (units === 'dd') {
       // Half-typed values arrive as strings ("-", "8.") - leave those alone.
@@ -369,15 +371,17 @@ export default function Coordinates({ core, config, actions, dispatch, record })
     setValue(value);
   }
 
-  /** Formats typed DMS text into the "DDDº MM' SS.SS" mask as the user types. */
+  /** Formats typed text into the "DDDº MM' SS.SS" mask, or "DDDº MM.MMMMM" for dm, as the user types. */
   function maskDegreeMinuteSecond (text, degreeDigits) {
+    const isDM = units === 'dm';
+    const sizes = isDM ? [degreeDigits] : [degreeDigits, 2];
     const groups = String(text).replace(/,/g, '.').split(/[^\d.]+/);
     const trailingSeparator = groups.length > 1 && groups[groups.length - 1] === '';
     if (trailingSeparator) groups.pop();
     if (groups[0] === '') groups.shift();
 
     const fields = [];
-    for (const size of [degreeDigits, 2]) {
+    for (const size of sizes) {
       if (!groups.length) break;
       const group = groups[0].replace(/\./g, '');
       if (group.length > size) {
@@ -391,9 +395,9 @@ export default function Coordinates({ core, config, actions, dispatch, record })
       if (!closed) break;
     }
 
-    let seconds = null;
-    if (fields.length === 2 && groups.length) {
-      const [whole, ...rest] = groups.join('').split('.');
+    let last = null;
+    if (fields.length === sizes.length && groups.length) {
+      const [whole, ...rest] = (isDM ? groups[0] : groups.join('')).split('.');
       let integer = whole;
       let decimals = rest.join('');
       const hasDot = rest.length > 0;
@@ -401,14 +405,14 @@ export default function Coordinates({ core, config, actions, dispatch, record })
         decimals = integer.slice(2);
         integer = integer.slice(0, 2);
       }
-      seconds = integer.slice(0, 2) + (hasDot || decimals ? '.' + decimals.slice(0, 2) : '');
+      last = integer.slice(0, 2) + (hasDot || decimals ? '.' + decimals.slice(0, isDM ? 5 : 2) : '');
     }
 
     let out = fields[0] || '';
-    if (fields.length > 1 || (fields.length === 1 && fields[0].length === degreeDigits && trailingSeparator)) out += 'º ';
+    if (fields.length > 1 || last !== null || (fields.length === 1 && fields[0].length === degreeDigits && trailingSeparator)) out += 'º ';
     if (fields.length > 1) out += fields[1];
-    if (seconds !== null || (fields.length === 2 && fields[1].length === 2 && trailingSeparator)) out += "' ";
-    if (seconds !== null) out += seconds;
+    if (!isDM && (last !== null || (fields.length === 2 && fields[1].length === 2 && trailingSeparator))) out += "' ";
+    if (last !== null) out += last;
     return out;
   }
 
@@ -445,7 +449,7 @@ export default function Coordinates({ core, config, actions, dispatch, record })
     const value = convertDMS2DD(text, is_lon ? 180 : 90);
 
     if (!isFinite(value)) {
-      setDraft(formatCoordValue(current, 'dms', is_lon));
+      setDraft(formatCoordValue(current, units, is_lon));
       return;
     }
 
@@ -454,7 +458,7 @@ export default function Coordinates({ core, config, actions, dispatch, record })
     }
 
     setValue(value);
-    setDraft(formatCoordValue(value, 'dms', is_lon));
+    setDraft(formatCoordValue(value, units, is_lon));
   }
 
   function download(filename, text, format) {
@@ -569,11 +573,20 @@ export default function Coordinates({ core, config, actions, dispatch, record })
                     <td>{crs_units === 'degrees'? 'lon (dd): ' : (crs_units ? 'x (' +  crs_units + '): ': 'x: ')}<span>{(Math.round(item.coordinates[0] * item.precision)  / item.precision)}</span></td>
                     <td>{crs_units === 'degrees'? 'lat (dd): ' : (crs_units ? 'y (' +  crs_units + '): ': 'y: ')}<span>{(Math.round(item.coordinates[1] * item.precision)  / item.precision)}</span></td>
                   </tr>
-                  {crs_units === 'degrees' && 
-                  <tr>
-                    <td>lon: <span>{convertDD2DMS(item.coordinates[0], true)}  {item.coordinates[0] < 0 ? 'W': 'E'}</span></td>
-                    <td>lat: <span>{convertDD2DMS(item.coordinates[1], false)}  {item.coordinates[1] < 0 ? 'S': 'N'}</span></td>
-                  </tr>
+                  {crs_units === 'degrees' &&
+                  <>
+                    <tr>
+                      <td>lon: <span>{convertDD2DMS(item.coordinates[0], true)} {item.coordinates[0] < 0 ? t("W", "O") : t("E", "E")}</span></td>
+                      <td>lat: <span>{convertDD2DMS(item.coordinates[1], false)} {item.coordinates[1] < 0 ? t("S", "S") : t("N", "N")}</span></td>
+                    </tr>
+                    <tr>
+                      <td colSpan="2">{t("degreesDecimalMinutes", "Graus / Minutos decimais")}</td>
+                    </tr>
+                    <tr>
+                      <td>lon: <span>{convertDD2DM(item.coordinates[0], true)} {item.coordinates[0] < 0 ? t("W", "O") : t("E", "E")}</span></td>
+                      <td>lat: <span>{convertDD2DM(item.coordinates[1], false)} {item.coordinates[1] < 0 ? t("S", "S") : t("N", "N")}</span></td>
+                    </tr>
+                  </>
                   }
                 </React.Fragment>
             } else {
@@ -639,9 +652,9 @@ export default function Coordinates({ core, config, actions, dispatch, record })
   // Keep the DMS drafts derived from the value: switching units reformats them,
   // and committing one normalizes what was typed into "008º 30' 15.00''".
   useEffect(() => {
-    if (units !== 'dms') return;
-    setDmsLon(formatCoordValue(coordX, 'dms', true));
-    setDmsLat(formatCoordValue(coordY, 'dms', false));
+    if (!['dms', 'dm'].includes(units)) return;
+    setDmsLon(formatCoordValue(coordX, units, true));
+    setDmsLat(formatCoordValue(coordY, units, false));
   }, [units, coordX, coordY]);
 
   useEffect(() => {
@@ -686,7 +699,8 @@ export default function Coordinates({ core, config, actions, dispatch, record })
           <div className="field col-12">
             <Radio.Group value={units} onChange={setUnits}>
               <Radio size="md" value="dd" label={t("decimalDegrees", "Graus decimais")} mb={4} />
-              <Radio size="md" value="dms" label={`${t("degrees", "Graus")} / ${t("minutes", "Minutos")} / ${t("seconds", "Segundos")}`} />
+              <Radio size="md" value="dms" label={`${t("degrees", "Graus")} / ${t("minutes", "Minutos")} / ${t("seconds", "Segundos")}`} mb={4} />
+              <Radio size="md" value="dm" label={t("degreesDecimalMinutes", "Graus / Minutos decimais")} />
             </Radio.Group>
           </div>
           <div className="field col-12">
@@ -734,7 +748,7 @@ export default function Coordinates({ core, config, actions, dispatch, record })
               </div>
             </div>
           }
-          { units === 'dms' &&
+          { ['dms', 'dm'].includes(units) &&
             // Full-width rows, not the md:col-6 halves the metric form uses: the
             // side panel is ~330px, so a half leaves ~85px next to the hemisphere
             // select - not enough for the select to show its letter, let alone for
@@ -754,7 +768,7 @@ export default function Coordinates({ core, config, actions, dispatch, record })
                     value={dmsLon}
                     onChange={(e) => changeDegreeMinuteSecond(e.target.value, true)}
                     onBlur={(e) => commitDegreeMinuteSecond(e.target.value, true)}
-                    placeholder="008º 30' 15.00''"
+                    placeholder={units === 'dm' ? "008º 30.25000'" : "008º 30' 15.00''"}
                     aria-label={t("longitude", "Longitude")}
                     style={{ flex: 1 }}
                   />
@@ -774,7 +788,7 @@ export default function Coordinates({ core, config, actions, dispatch, record })
                     value={dmsLat}
                     onChange={(e) => changeDegreeMinuteSecond(e.target.value, false)}
                     onBlur={(e) => commitDegreeMinuteSecond(e.target.value, false)}
-                    placeholder="39º 30' 15.00''"
+                    placeholder={units === 'dm' ? "39º 30.25000'" : "39º 30' 15.00''"}
                     aria-label={t("latitude", "Latitude")}
                     style={{ flex: 1 }}
                   />
