@@ -55,8 +55,8 @@ const GroupLayer = ({ layers, config, group, checked, viewer }) => {
     const current = collection.getArray().slice();
     const sorted = current.slice().sort((a, b) => rank(a) - rank(b));
     if (sorted.some((l, i) => l !== current[i])) {
-      collection.clear();
-      collection.extend(sorted);
+      collection.getArray().splice(0, current.length, ...sorted);
+      layer.current.changed();
     }
   });
 
