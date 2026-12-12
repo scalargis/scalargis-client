@@ -768,20 +768,46 @@ export function viewer_load(core, id, history, onRecord) {
   }
 }
 
-export function viewer_session_load(history) {
-  return function (dispatch, getState) {
-    if (history?.navigate) {
-      history.navigate({ pathname: history.location.pathname, search: history.location.search ? history.location.search + '&session=true' : '?session=true'});
-    }
+/** Returns the query string with the session flag set once or removed, keeping the other params. */
+function sessionSearch(search, open) {
+  const params = new URLSearchParams(search || '');
+  params.delete('session');
+  if (open) params.set('session', 'true');
+  const query = params.toString();
+  return query ? '?' + query : '';
+}
+
+/** Reloads the page with or without the session flag, with no new history entry. */
+function reloadWithSession(open) {
+  const { pathname, search, hash } = window.location;
+  window.location.replace(pathname + sessionSearch(search, open) + hash);
+}
+
+/** Reloads the viewer with the saved user session. */
+export function viewer_session_load() {
+  return function () {
+    reloadWithSession(true);
   }
 }
 
-export function viewer_session_saved(session) {
-  const action =  {
-    type: VIEWER_SESSION_SAVED,
-    session: session
+/** Reloads the viewer with its own config. The saved user session stays. */
+export function viewer_session_close() {
+  return function () {
+    reloadWithSession(false);
   }
-  return action;
+}
+
+/** Marks the viewer as showing the saved session and sets the session flag in the URL, with no reload. */
+export function viewer_session_saved(session, history) {
+  return function (dispatch) {
+    dispatch({ type: VIEWER_SESSION_SAVED, session });
+    if (history?.navigate) {
+      history.navigate(
+        { pathname: history.location.pathname, search: sessionSearch(window.location.search, true), hash: window.location.hash },
+        { replace: true }
+      );
+    }
+  }
 }
 
 // TODO: calculate is theme on scale

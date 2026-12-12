@@ -1,7 +1,7 @@
 import React from 'react';
 import { withTranslation, useTranslation} from "react-i18next";
-import { Alert, Badge, Button, Group, TextInput } from '@mantine/core';
-import { CollapsiblePanel, notify, IconList, IconCheck, IconFolderOpen, IconSave, IconX, IconInfoCircle } from '@scalargis/ui';
+import { Alert, Button, Group, SegmentedControl, TextInput, Tooltip } from '@mantine/core';
+import { CollapsiblePanel, confirm, notify, IconList, IconSave, IconX, IconInfoCircle } from '@scalargis/ui';
 
 import * as i18n from '../../utils/i18n';
 
@@ -266,6 +266,23 @@ class Main extends React.Component {
     this.setState({ ...this.state, filter: '' });
   }
 
+  requestSaveSession() {
+    const { viewer } = this.props.config;
+    if (!viewer.session || viewer.is_session) {
+      this.saveSession();
+      return;
+    }
+    const date = formatStamp(viewer.session.date);
+    confirm({
+      header: i18n.translateValue("saveSession", "Gravar sessão"),
+      message: i18n.translateValue("replaceSessionMsg", `Já existe uma sessão gravada em ${date}. Substituir pelo mapa atual?`, undefined, undefined, undefined, { info: date }),
+      severity: 'warning',
+      acceptLabel: i18n.translateValue("replaceSession", "Substituir"),
+      rejectLabel: i18n.translateValue("cancel", "Cancelar"),
+      accept: () => this.saveSession()
+    });
+  }
+
   saveSession() {
     this.props.config.dispatch(this.props.actions.viewer_save_http_loading());
 
@@ -308,7 +325,7 @@ class Main extends React.Component {
             i18n.translateValue("saveSession", "Gravar sessão"),
             i18n.translateValue("saveSessionSuccessMsg", "A sessão foi gravada com sucesso.")
           );
-          this.props.config.dispatch(this.props.actions.viewer_session_saved(res.session));
+          this.props.config.dispatch(this.props.actions.viewer_session_saved(res.session, this.props.config.history));
         } else {
           throw new Error(i18n.translateValue("saveSessionErrorMsg", "Não foi possível gravar a sessão."));
         }
@@ -322,9 +339,18 @@ class Main extends React.Component {
   }
 
   loadSession() {
-    const history= this.props.config.history;
-    this.props.config.dispatch(this.props.actions.viewer_session_load(history));
-    window.location.reload();
+    this.props.config.dispatch(this.props.actions.viewer_session_load());
+  }
+
+  closeSession() {
+    this.props.config.dispatch(this.props.actions.viewer_session_close());
+  }
+
+  sessionTooltip(viewer) {
+    if (!viewer.session) return i18n.translateValue("noSessionInfo", "Ainda não gravou uma sessão.");
+    const date = formatStamp(viewer.session.date);
+    if (viewer.is_session) return i18n.translateValue("sessionSaveInfo", `Gravada em ${date}`, undefined, undefined, undefined, { info: date });
+    return i18n.translateValue("openSessionInfo", `Abrir a sessão gravada em ${date}`, undefined, undefined, undefined, { info: date });
   }
 
   renderContent() {
@@ -384,29 +410,37 @@ class Main extends React.Component {
           { !!withHeading && <h3>{i18n.translateValue("themes","Temas")}</h3> }
 
           { (!!logged?.token && !!config.viewer.allow_user_session) &&
-            <Group justify="space-between" wrap="nowrap" className="toc-session-toolbar mb-2">
-              <div>
-                {config.viewer.is_session &&
-                  <Badge variant="light" color="informative" radius="xl"
-                    leftSection={<IconCheck />}
-                    title={i18n.translateValue("sessionSaveInfo", `Gravada em ${formatStamp(config.viewer.session.date)}`, undefined, undefined, undefined, {info: formatStamp(config.viewer.session.date)})}>
-                    {i18n.translateValue("session", "Sessão")}
-                  </Badge>}
-              </div>
-              <Group gap={4} wrap="nowrap">
-                {(config.viewer.session && !config.viewer.is_session) &&
-                  <Button variant="subtle" size="compact-sm" type="button"
-                    leftSection={<IconFolderOpen />}
-                    onClick={e => this.loadSession()}
-                    title={i18n.translateValue("sessionSaveInfo", `Gravada em ${formatStamp(config.viewer.session.date)}`, undefined, undefined, undefined, {info: formatStamp(config.viewer.session.date)})}>
-                    {i18n.translateValue("loadSession","Abrir sessão")}
-                  </Button>}
-                <Button variant="subtle" size="compact-sm" type="button"
-                  leftSection={<IconSave />}
-                  onClick={e => this.saveSession()}>
-                  {i18n.translateValue("saveSession", "Gravar sessão")}
-                </Button>
-              </Group>
+            <Group justify="space-between" wrap="nowrap" gap={6} className="toc-session-toolbar mb-2">
+              <SegmentedControl
+                size="xs"
+                aria-label={i18n.translateValue("sessionMode", "Mapa apresentado")}
+                value={config.viewer.is_session ? 'session' : 'original'}
+                onChange={value => value === 'session' ? this.loadSession() : this.closeSession()}
+                data={[
+                  {
+                    value: 'original',
+                    label: (
+                      <Tooltip label={i18n.translateValue("closeSessionInfo", "Volta ao visualizador original. A sessão gravada não é apagada.")} disabled={!config.viewer.is_session} withinPortal>
+                        <span>{i18n.translateValue("originalViewer", "Original")}</span>
+                      </Tooltip>
+                    )
+                  },
+                  {
+                    value: 'session',
+                    disabled: !config.viewer.session,
+                    label: (
+                      <Tooltip label={this.sessionTooltip(config.viewer)} withinPortal>
+                        <span>{i18n.translateValue("session", "Sessão")}</span>
+                      </Tooltip>
+                    )
+                  }
+                ]}
+              />
+              <Button variant="subtle" size="compact-sm" type="button"
+                leftSection={<IconSave />}
+                onClick={e => this.requestSaveSession()}>
+                {i18n.translateValue("saveSession", "Gravar sessão")}
+              </Button>
             </Group>
           }
 
