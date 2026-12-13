@@ -712,7 +712,7 @@ export default function PrintPanelItem(props) {
 
   return (
     <div className="print-panel-item" ref={rootRef}>
-      <h3>{props.printItem.title}</h3>
+      <h3>{t(props.printItem.title, props.printItem.title)}</h3>
 
       {(printItem.allow_drawing !== false) && <div className="p-fluid">
         <h4>{t("locationMarking", "Marcação do Local")}</h4>

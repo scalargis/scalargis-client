@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { IconImage } from '@scalargis/ui'
 import { MapToolButton } from '../../components'
 import BasemapItem from './BasemapItem'
 import './style.css'
 
 export default function Basemaps({ core, viewer, mainMap, config, actions, record, layers, selectedLayer }) {
-    
+
+  const { t } = useTranslation();
+
   const dispatch = config.dispatch;
 
   const [autoClose, setAutoClose] = useState(record.config_json && record.config_json.auto_close)
@@ -33,7 +36,7 @@ export default function Basemaps({ core, viewer, mainMap, config, actions, recor
     <div className="basemaps map-controls">
       <MapToolButton
         icon={<IconImage />}
-        title={record.title || 'Mapas de Base'}
+        title={record.title || t("basemaps", "Mapas de Base")}
         active={opened}
         aria-expanded={opened}
         onClick={(e) => { e.currentTarget.blur(); setOpened(!opened) } }

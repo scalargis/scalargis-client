@@ -136,7 +136,7 @@
   "outlineColor": "Outline color",
   "outlineWidth": "Outline width",
   "drawings": "Drawings",
-  "noDrawings": "No drawinngs",
+  "noDrawings": "No drawings",
   "delete": "Delete",
 
   "symbol": "Symbol",
@@ -305,6 +305,8 @@
   "endSession": "End session",
   "user": "User",
   "login": "Login",
+  "Entrar": "Sign In",
+  "Planta livre": "Free map",
   "userRegistration": "New user",
   "passwordReset": "Reset password",
   "password": "Password",

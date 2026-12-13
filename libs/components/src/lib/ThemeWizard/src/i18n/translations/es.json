@@ -4,7 +4,7 @@
   "wfs": "WFS - Web Feature Service",
   "ogcapi": "OGC API",
   "arcgismap": "ArcGIS REST - Map Service",
-  "shape": "Shapefile - ficheiro .zip contendo .shp",
+  "shape": "Shapefile - archivo .zip con .shp",
   "kml": "KML - Keyhole Markup Language",
   "gml": "GML - Geographic Markup Language",
   "geojson": "GeoJSON",

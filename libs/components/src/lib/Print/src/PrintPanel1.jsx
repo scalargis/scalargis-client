@@ -47,12 +47,12 @@ export default function PrintPanel1(props) {
         return (
           <div key={index}>
             <ActionIcon variant="subtle" radius="xl"
-              title={print.title}
-              aria-label={print.title}
+              title={t(print.title, print.title)}
+              aria-label={t(print.title, print.title)}
               onClick={e => { goPanelPrintItem(print) }}>
               <IconChevronRight />
             </ActionIcon>
-            <h4 className="print-link" onClick={e => { goPanelPrintItem(print) }}>{print.title}</h4>
+            <h4 className="print-link" onClick={e => { goPanelPrintItem(print) }}>{t(print.title, print.title)}</h4>
             <p>{print.description}</p>
           </div>
         )

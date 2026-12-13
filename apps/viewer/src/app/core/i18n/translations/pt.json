@@ -305,6 +305,8 @@
   "endSession": "Terminar sessão",
   "user": "Utilizador",
   "login": "Entrar",
+  "Entrar": "Entrar",
+  "Planta livre": "Planta livre",
   "userRegistration": "Criar utilizador",
   "passwordReset": "Recuperar password",
   "password": "Palavra-passe",

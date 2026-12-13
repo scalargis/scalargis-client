@@ -13,7 +13,7 @@ export function MainMenu({ className, config, actions, record }) {
   const { t } = useTranslation();
 
   const component_cfg = record.config_json || {};
-  const title = record.title || t("basemaps", "Maps de Base");
+  const title = record.title || t("basemaps", "Mapas de Base");
 
   if (record && record.target === 'mainmenu') {
       return (
