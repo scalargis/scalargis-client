@@ -174,7 +174,7 @@ class EditNode extends React.Component {
                 <div className="pb-2">
                   <div className="pt-2">
                     <label>{this.props.t("serverType", "Tipo de Servidor")}</label>
-                    <Select placeholder={this.props.t("selectServerType", "Escolha o Tipo de Servidor")}
+                    <Select clearable placeholder={this.props.t("selectServerType", "Escolha o Tipo de Servidor")}
                       data={wmsServerTypeOtions}
                       value={edit.servertype || ''}
                       onChange={(value) => this.editField('servertype', value || undefined)}

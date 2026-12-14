@@ -234,6 +234,7 @@ export const adsBaseTheme = createTheme({
             ...(optionsDropdownInputs.includes(name) && {
               scrollAreaProps: optionsScrollAreaProps,
             }),
+            ...(name === 'Select' && { allowDeselect: false }),
           },
         },
       ])

@@ -42,6 +42,10 @@ describe('ADS base theme', () => {
     }
   });
 
+  it('keeps a Select value when the selected option is clicked again', () => {
+    expect(theme.components.Select?.defaultProps?.allowDeselect).toBe(false);
+  });
+
   it('matches the ads-tokens.css palette hex for hex', () => {
     const steps = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900];
     const colors = adsBaseTheme.colors as Record<string, readonly string[]>;
