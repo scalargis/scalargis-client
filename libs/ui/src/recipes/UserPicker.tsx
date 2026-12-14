@@ -43,6 +43,8 @@ export type UserPickerProps = {
 
 const EMPTY: UserPickerResult = { data: [], total: 0 };
 
+const CHROME_HEIGHT = 190;
+
 /** Popover that searches users on the server as the user types, with pages, inside the window. */
 export function UserPicker({
   search,
@@ -62,6 +64,7 @@ export function UserPicker({
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<UserPickerResult>(EMPTY);
   const [loading, setLoading] = useState(false);
+  const [freeHeight, setFreeHeight] = useState<number | null>(null);
   const requestId = useRef(0);
 
   useEffect(() => {
@@ -126,10 +129,21 @@ export function UserPicker({
       shadow="md"
       withArrow
       trapFocus
-      middlewares={{ flip: true, shift: true, size: { padding: 8 } }}
+      middlewares={{
+        flip: true,
+        shift: true,
+        size: {
+          padding: 8,
+          apply: ({ availableWidth, availableHeight, elements }) => {
+            elements.floating.style.maxWidth = `${availableWidth}px`;
+            const h = Math.floor(availableHeight);
+            setFreeHeight((cur) => (cur === h ? cur : h));
+          },
+        },
+      }}
     >
       <Popover.Target>{target}</Popover.Target>
-      <Popover.Dropdown style={{ overflowY: 'auto' }}>
+      <Popover.Dropdown>
         <Stack gap="xs">
           <Input.Label>{texts?.label ?? uiText('userpicker.label', 'Users')}</Input.Label>
           <TextInput
@@ -143,6 +157,7 @@ export function UserPicker({
             columns={columns}
             fetching={loading}
             minHeight={records.length ? undefined : 150}
+            maxHeight={freeHeight ? Math.max(150, freeHeight - CHROME_HEIGHT) : undefined}
             onRowClick={({ record }) => select(record)}
             noRecordsText={texts?.noRecords ?? uiText('userpicker.noRecords', 'No users found.')}
           />
