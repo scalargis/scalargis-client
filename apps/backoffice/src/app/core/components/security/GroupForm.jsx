@@ -19,7 +19,7 @@ import { notify, UserPicker, IconAlertTriangle, IconArrowLeft, IconPlus, IconSav
 import AppContext from '../../../AppContext';
 import dataProvider from '../../../service/DataProvider';
 import { useRecordNavigation } from '../common/useRecord';
-import { searchUsers } from '../common/searchUsers';
+import { searchUsers, USER_PICKER_TEXTS } from '../common/searchUsers';
 
 const sortRolesArray = (data) => {
   if (!data) return data;
@@ -138,7 +138,7 @@ function GroupForm(props) {
     setSelectedRoles(null);
   }
 
-  const searchMembers = useCallback((query) => searchUsers(API_URL, query), [API_URL]);
+  const searchMembers = useCallback((query, page, perPage) => searchUsers(API_URL, query, page, perPage), [API_URL]);
 
   const addUser = (user) => {
     setUsers((current) => current.some(v => v.id === user.id)
@@ -288,7 +288,7 @@ function GroupForm(props) {
               <Paper p="md" pt="lg">
                 <Grid gap="sm" mb="sm">
                   <Grid.Col ta="center" span="auto">
-                    <UserPicker search={searchMembers} onSelect={addUser} closeOnSelect={false}
+                    <UserPicker search={searchMembers} onSelect={addUser} closeOnSelect={false} texts={USER_PICKER_TEXTS}
                       excludeIds={users.map(v => v.id)} position="bottom">
                       <Button type="button" leftSection={<IconPlus />}>Adicionar</Button>
                     </UserPicker>

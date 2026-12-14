@@ -27,7 +27,7 @@ import { CodeEditor, jsonPointerRange, UserPicker, notify, IconX, IconAlertTrian
 
 import AppContext from '../../../AppContext';
 import { componentSchemas } from './outsideComponentSchemas';
-import { searchUsers, findUserByEmail, findUserById } from '../common/searchUsers';
+import { searchUsers, findUserByEmail, findUserById, USER_PICKER_TEXTS } from '../common/searchUsers';
 import dataProvider from '../../../service/DataProvider';
 import { useRecordNavigation } from '../common/useRecord';
 import { useChangeSummary } from '../common/ChangeSummary';
@@ -253,7 +253,7 @@ function ViewerForm(props) {
     }
   }, []);
 
-  const searchOwner = useCallback((query) => searchUsers(API_URL, query), [API_URL]);
+  const searchOwner = useCallback((query, page, perPage) => searchUsers(API_URL, query, page, perPage), [API_URL]);
 
   // Close a left-behind search panel when leaving a tab so it isn't sitting
   // open the next time the tab is revealed.
@@ -486,7 +486,7 @@ function ViewerForm(props) {
                     style={{ flex: 1 }}
                   />
 
-                  <UserPicker search={searchOwner} onSelect={setSelectedOwner}>
+                  <UserPicker search={searchOwner} onSelect={setSelectedOwner} texts={USER_PICKER_TEXTS}>
                     <ActionIcon type="button" size="input-md" aria-label="Alterar dono" title="Alterar">
                       <i className="fas fa-user-edit" />
                     </ActionIcon>

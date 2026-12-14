@@ -13,32 +13,44 @@ export type UserPickerUser = {
   active?: boolean | null;
 };
 
-/** One page of matches and the count of all matches. */
-export type UserPickerResult = { data: UserPickerUser[]; total: number };
+/** One page of matches, the count of all matches, and whether the search stopped before the end. */
+export type UserPickerResult = { data: UserPickerUser[]; total: number; truncated?: boolean };
+
+/** Texts of the UserPicker; each one replaces the i18n default. */
+export type UserPickerTexts = {
+  label?: string;
+  placeholder?: string;
+  username?: string;
+  name?: string;
+  noRecords?: string;
+  truncated?: string;
+};
 
 /** Props of the UserPicker recipe. */
 export type UserPickerProps = {
-  search: (query: string) => Promise<UserPickerResult>;
+  search: (query: string, page: number, perPage: number) => Promise<UserPickerResult>;
   onSelect: (user: UserPickerUser) => void;
   children: React.ReactElement<{ onClick?: (event: React.MouseEvent) => void }>;
   excludeIds?: number[];
   closeOnSelect?: boolean;
-  label?: string;
-  placeholder?: string;
+  texts?: UserPickerTexts;
+  perPage?: number;
   width?: PopoverProps['width'];
   position?: PopoverProps['position'];
   debounce?: number;
 };
 
-/** Popover that searches users on the server as the user types. */
+const EMPTY: UserPickerResult = { data: [], total: 0 };
+
+/** Popover that searches users on the server as the user types, with pages, inside the window. */
 export function UserPicker({
   search,
   onSelect,
   children,
   excludeIds,
   closeOnSelect = true,
-  label,
-  placeholder,
+  texts,
+  perPage = 10,
   width = 450,
   position = 'bottom-end',
   debounce = 300,
@@ -46,25 +58,30 @@ export function UserPicker({
   const [opened, setOpened] = useState(false);
   const [query, setQuery] = useState('');
   const [debouncedQuery] = useDebouncedValue(query.trim(), debounce);
-  const [result, setResult] = useState<UserPickerResult>({ data: [], total: 0 });
+  const [page, setPage] = useState(1);
+  const [result, setResult] = useState<UserPickerResult>(EMPTY);
   const [loading, setLoading] = useState(false);
   const requestId = useRef(0);
+
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedQuery]);
 
   useEffect(() => {
     if (!opened) return;
     const id = ++requestId.current;
     setLoading(true);
-    search(debouncedQuery)
+    search(debouncedQuery, page, perPage)
       .then((r) => {
-        if (id === requestId.current) setResult(r || { data: [], total: 0 });
+        if (id === requestId.current) setResult(r || EMPTY);
       })
       .catch(() => {
-        if (id === requestId.current) setResult({ data: [], total: 0 });
+        if (id === requestId.current) setResult(EMPTY);
       })
       .finally(() => {
         if (id === requestId.current) setLoading(false);
       });
-  }, [opened, debouncedQuery, search]);
+  }, [opened, debouncedQuery, page, perPage, search]);
 
   const records = useMemo(() => {
     const excluded = new Set(excludeIds || []);
@@ -73,10 +90,10 @@ export function UserPicker({
 
   const columns = useMemo<DataGridColumn<UserPickerUser>[]>(
     () => [
-      { accessor: 'username', title: uiText('userpicker.username', 'Username') },
-      { accessor: 'name', title: uiText('userpicker.name', 'Name') },
+      { accessor: 'username', title: texts?.username ?? uiText('userpicker.username', 'Username') },
+      { accessor: 'name', title: texts?.name ?? uiText('userpicker.name', 'Name') },
     ],
-    []
+    [texts?.username, texts?.name]
   );
 
   const target = cloneElement(children, {
@@ -92,13 +109,22 @@ export function UserPicker({
   };
 
   return (
-    <Popover opened={opened} onChange={setOpened} width={width} position={position} shadow="md" withArrow trapFocus>
+    <Popover
+      opened={opened}
+      onChange={setOpened}
+      width={width}
+      position={position}
+      shadow="md"
+      withArrow
+      trapFocus
+      middlewares={{ flip: true, shift: true, size: { padding: 8 } }}
+    >
       <Popover.Target>{target}</Popover.Target>
-      <Popover.Dropdown>
+      <Popover.Dropdown style={{ overflowY: 'auto' }}>
         <Stack gap="xs">
-          <Input.Label>{label ?? uiText('userpicker.label', 'Users')}</Input.Label>
+          <Input.Label>{texts?.label ?? uiText('userpicker.label', 'Users')}</Input.Label>
           <TextInput
-            placeholder={placeholder ?? uiText('userpicker.placeholder', 'Search by username or name')}
+            placeholder={texts?.placeholder ?? uiText('userpicker.placeholder', 'Search by username or name')}
             value={query}
             onChange={(e) => setQuery(e.currentTarget.value)}
           />
@@ -108,15 +134,16 @@ export function UserPicker({
             columns={columns}
             fetching={loading}
             minHeight={records.length ? undefined : 150}
+            totalRecords={result.total}
+            recordsPerPage={perPage}
+            page={page}
+            onPageChange={setPage}
             onRowClick={({ record }) => select(record)}
-            noRecordsText={uiText('userpicker.noRecords', 'No users found.')}
+            noRecordsText={texts?.noRecords ?? uiText('userpicker.noRecords', 'No users found.')}
           />
-          {result.total > result.data.length && (
+          {result.truncated && (
             <Text size="xs" c="dimmed">
-              {uiText('userpicker.more', 'Showing {{shown}} of {{total}}. Type more letters to narrow the list.', {
-                shown: result.data.length,
-                total: result.total,
-              })}
+              {texts?.truncated ?? uiText('userpicker.truncated', 'Only the first matches show. Type more letters to narrow the list.')}
             </Text>
           )}
         </Stack>

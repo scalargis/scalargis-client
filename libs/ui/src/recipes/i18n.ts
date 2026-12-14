@@ -45,7 +45,7 @@ const en = {
     username: 'Username',
     name: 'Name',
     noRecords: 'No users found.',
-    more: 'Showing {{shown}} of {{total}}. Type more letters to narrow the list.',
+    truncated: 'Only the first matches show. Type more letters to narrow the list.',
   },
 };
 
@@ -77,7 +77,7 @@ const pt: typeof en = {
     username: 'Username',
     name: 'Nome',
     noRecords: 'Não foram encontrados utilizadores.',
-    more: 'Mostra {{shown}} de {{total}}. Escreva mais letras para restringir a lista.',
+    truncated: 'Só aparecem os primeiros resultados. Escreva mais letras para restringir a lista.',
   },
 };
 

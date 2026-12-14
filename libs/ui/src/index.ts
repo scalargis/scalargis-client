@@ -28,7 +28,7 @@ export { DataGrid, exportGridCSV } from './recipes/DataGrid';
 export type { DataGridColumn, DataGridProps } from './recipes/DataGrid';
 
 export { UserPicker } from './recipes/UserPicker';
-export type { UserPickerProps, UserPickerResult, UserPickerUser } from './recipes/UserPicker';
+export type { UserPickerProps, UserPickerResult, UserPickerTexts, UserPickerUser } from './recipes/UserPicker';
 
 export { confirm, ConfirmPopover } from './recipes/confirm';
 export type {
