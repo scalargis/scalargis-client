@@ -98,7 +98,7 @@ export type {
 } from './recipes/MapPanel';
 
 export { BottomSheet } from './recipes/BottomSheet';
-export type { BottomSheetProps } from './recipes/BottomSheet';
+export type { BottomSheetProps, SheetStop } from './recipes/BottomSheet';
 
 export { ResponsiveButton } from './recipes/ResponsiveButton';
 export type { ResponsiveButtonProps } from './recipes/ResponsiveButton';

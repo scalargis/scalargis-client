@@ -171,7 +171,7 @@ export function Dialog({
         offsetBottom={footerHeight}
         footer={footer}
         zIndex={z}
-        initialStop={1}
+        initialStop="half"
         closeOnEscape={rootProps.closeOnEscape ?? true}
       >
         {children}

@@ -1,21 +1,96 @@
-/** Phone bottom sheet with three height stops, shared by MapPanel and Dialog. */
+/** Phone bottom sheet with the peek, half, and full stops, shared by MapPanel and Dialog. */
 
-import React, { useEffect, useRef, useState } from 'react';
-import { ActionIcon, Box, CloseButton, Group, Paper, Portal, UnstyledButton } from '@mantine/core';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import {
+  Box,
+  CloseButton,
+  Group,
+  Paper,
+  Portal,
+  UnstyledButton,
+} from '@mantine/core';
 import { useWindowEvent } from '@mantine/hooks';
 
 import { uiText } from './i18n';
-import { IconAngleDown, IconAngleUp } from './icons';
+
+/** A named height stop of the sheet. */
+export type SheetStop = 'peek' | 'half' | 'full';
 
 export const SHEET_TOPBAR = 50;
-export const SHEET_STOPS = [0.3, 0.55, 0.85];
-const SHEET_MIN = 80;
+const STOP_GAP = 48;
+const HALF_SHARE = 0.5;
+const FULL_SHARE = 0.9;
 const TAP_SLOP = 5;
-const LAST_STOP = SHEET_STOPS.length - 1;
+const FLICK_SPEED = 0.5;
+const SAMPLE_MS = 100;
+const DRAG_SELECTOR = '[data-sheet-drag]';
+const FIELD_SELECTOR = 'input, textarea, select';
 
-const sheetMaxPx = (offsetBottom: number) => window.innerHeight - SHEET_TOPBAR - offsetBottom;
-const sheetStopPx = (i: number, offsetBottom: number) =>
-  Math.min(SHEET_STOPS[i] * window.innerHeight, sheetMaxPx(offsetBottom));
+interface SheetMemory {
+  stop: SheetStop;
+  moved: boolean;
+}
+
+const keptStops = new Map<string, SheetMemory>();
+
+interface StopPx {
+  name: SheetStop;
+  px: number;
+}
+
+/** Reads the visible height and the keyboard inset from the visual viewport. */
+function readViewport() {
+  const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+  const inner = typeof window !== 'undefined' ? window.innerHeight : 0;
+  if (!vv) return { visible: inner, inset: 0 };
+  return {
+    visible: vv.height,
+    inset: Math.max(0, Math.round(inner - vv.height - vv.offsetTop)),
+  };
+}
+
+/** Builds the stops in px from the visible height, and drops a stop too close to the one below. */
+function buildStops(
+  visible: number,
+  offsetBottom: number,
+  peek: number,
+): StopPx[] {
+  const max = Math.max(0, visible - SHEET_TOPBAR - offsetBottom);
+  const full = Math.min(FULL_SHARE * visible, max);
+  const half = Math.min(HALF_SHARE * visible, full);
+  const raw: StopPx[] = [
+    { name: 'peek', px: Math.min(peek, full) },
+    { name: 'half', px: half },
+    { name: 'full', px: full },
+  ];
+  const kept: StopPx[] = [raw[0]];
+  for (const s of raw.slice(1)) {
+    if (s.px - kept[kept.length - 1].px >= STOP_GAP) kept.push(s);
+  }
+  return kept;
+}
+
+/** Index of the available stop that matches the named stop, or the nearest one by height. */
+function stopIndex(
+  stops: StopPx[],
+  name: SheetStop,
+  all: Record<SheetStop, number>,
+): number {
+  const exact = stops.findIndex((s) => s.name === name);
+  if (exact >= 0) return exact;
+  const want = all[name];
+  let best = 0;
+  stops.forEach((s, i) => {
+    if (Math.abs(s.px - want) < Math.abs(stops[best].px - want)) best = i;
+  });
+  return best;
+}
 
 export interface BottomSheetProps {
   title?: React.ReactNode;
@@ -29,9 +104,11 @@ export interface BottomSheetProps {
   /** Action bar pinned below the scrolling body. */
   footer?: React.ReactNode;
   zIndex: number;
-  /** Index into the 30, 55, and 85 percent stops. */
-  initialStop?: number;
-  /** Moves the sheet up to the smallest stop that fits the content, until the user moves it. */
+  /** The stop at the first open. */
+  initialStop?: SheetStop;
+  /** Keeps the user's stop for the page session, across close, reopen, and remount. */
+  sheetKey?: string;
+  /** Opens at the smallest stop that fits the content, and lifts from peek to half when the content grows, until the user moves the sheet. */
   autoGrow?: boolean;
   /** Close on the Escape key. */
   closeOnEscape?: boolean;
@@ -40,7 +117,7 @@ export interface BottomSheetProps {
   children?: React.ReactNode;
 }
 
-/** A sheet on the bottom edge: drag or tap the grip to move between the stops. */
+/** A sheet on the bottom edge: drag the header or a `data-sheet-drag` area, or tap the grip, to move between the stops. */
 export function BottomSheet({
   title,
   headerColor,
@@ -49,119 +126,318 @@ export function BottomSheet({
   offsetBottom,
   footer,
   zIndex,
-  initialStop = 0,
+  initialStop = 'peek',
+  sheetKey,
   autoGrow = false,
   closeOnEscape = false,
   hidden = false,
   children,
 }: BottomSheetProps) {
-  const [stop, setStop] = useState(initialStop);
-  const [dragHeight, setDragHeight] = useState<number | null>(null);
+  const memory = sheetKey ? keptStops.get(sheetKey) : undefined;
+  const [stop, setStop] = useState<SheetStop>(memory?.stop ?? initialStop);
+  const [viewport, setViewport] = useState(readViewport);
+  const [peekPx, setPeekPx] = useState(0);
   const sheetRef = useRef<HTMLDivElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const userMoved = useRef(false);
-  const drag = useRef<{ startY: number; startH: number; moved: boolean } | null>(null);
-  const suppressClick = useRef(false);
+  const userMoved = useRef(memory?.moved ?? false);
+  const dragging = useRef(false);
+  const fitPending = useRef(true);
+  const lastContentH = useRef(0);
+  const pendingField = useRef<HTMLElement | null>(null);
+
+  const stops = buildStops(viewport.visible, offsetBottom, peekPx);
+  const named: Record<SheetStop, number> = {
+    peek: Math.min(peekPx, stops[stops.length - 1].px),
+    half: HALF_SHARE * viewport.visible,
+    full: stops[stops.length - 1].px,
+  };
+  const index = stopIndex(stops, stop, named);
+  const current = stops[index];
+  const stopsRef = useRef(stops);
+  stopsRef.current = stops;
+  const indexRef = useRef(index);
+  indexRef.current = index;
 
   useWindowEvent('keydown', (e) => {
     if (closeOnEscape && !hidden && e.key === 'Escape') onClose();
   });
 
-  const maxPx = () => sheetMaxPx(offsetBottom);
-  const stopPx = (i: number) => sheetStopPx(i, offsetBottom);
-  const last = LAST_STOP;
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const update = () =>
+      setViewport((prev) => {
+        const next = readViewport();
+        return prev.visible === next.visible && prev.inset === next.inset
+          ? prev
+          : next;
+      });
+    update();
+    window.addEventListener('resize', update);
+    vv?.addEventListener('resize', update);
+    vv?.addEventListener('scroll', update);
+    return () => {
+      window.removeEventListener('resize', update);
+      vv?.removeEventListener('resize', update);
+      vv?.removeEventListener('scroll', update);
+    };
+  }, []);
+
+  const measurePeek = useCallback(() => {
+    const head = headRef.current;
+    const body = bodyRef.current;
+    if (!head || !body || hidden) return;
+    const bodyTop = body.getBoundingClientRect().top;
+    let dragBottom = 0;
+    body.querySelectorAll<HTMLElement>(DRAG_SELECTOR).forEach((el) => {
+      dragBottom = Math.max(
+        dragBottom,
+        el.getBoundingClientRect().bottom - bodyTop,
+      );
+    });
+    const next = Math.round(head.offsetHeight + Math.max(0, dragBottom));
+    setPeekPx((prev) => (prev === next ? prev : next));
+  }, [hidden]);
+
+  useLayoutEffect(() => {
+    measurePeek();
+  });
 
   useEffect(() => {
-    if (hidden) userMoved.current = false;
+    const head = headRef.current;
+    const body = bodyRef.current;
+    if (hidden || !head || !body) return;
+    let frame = 0;
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measurePeek);
+    };
+    const ro =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(schedule)
+        : null;
+    const watch = () => {
+      ro?.disconnect();
+      ro?.observe(head);
+      body
+        .querySelectorAll<HTMLElement>(DRAG_SELECTOR)
+        .forEach((el) => ro?.observe(el));
+    };
+    watch();
+    const mo =
+      typeof MutationObserver !== 'undefined'
+        ? new MutationObserver(() => {
+            watch();
+            schedule();
+          })
+        : null;
+    mo?.observe(body, { childList: true, subtree: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      ro?.disconnect();
+      mo?.disconnect();
+    };
+  }, [hidden, measurePeek]);
+
+  const settle = useCallback(
+    (next: SheetStop, byUser: boolean) => {
+      if (byUser) {
+        userMoved.current = true;
+        if (sheetKey) keptStops.set(sheetKey, { stop: next, moved: true });
+      }
+      setStop(next);
+    },
+    [sheetKey],
+  );
+
+  useEffect(() => {
+    if (hidden) return;
+    fitPending.current = true;
+    lastContentH.current = 0;
   }, [hidden]);
 
   useEffect(() => {
     const sheet = sheetRef.current;
     const body = bodyRef.current;
     const content = contentRef.current;
-    if (!autoGrow || hidden || !sheet || !body || !content || typeof ResizeObserver === 'undefined') return;
+    if (
+      !autoGrow ||
+      hidden ||
+      !sheet ||
+      !body ||
+      !content ||
+      typeof ResizeObserver === 'undefined'
+    )
+      return;
     const grow = () => {
-      if (userMoved.current || drag.current) return;
+      const contentH = content.offsetHeight;
+      const grew = contentH > lastContentH.current;
+      lastContentH.current = Math.max(lastContentH.current, contentH);
+      if (userMoved.current || dragging.current) return;
       const cs = getComputedStyle(body);
       const need =
         sheet.offsetHeight -
         body.clientHeight +
-        content.offsetHeight +
+        contentH +
         parseFloat(cs.paddingTop) +
         parseFloat(cs.paddingBottom);
-      setStop((s) => {
-        let i = s;
-        while (i < LAST_STOP && sheetStopPx(i, offsetBottom) < need) i++;
-        return i;
-      });
+      const list = stopsRef.current;
+      if (fitPending.current) {
+        if (contentH === 0) return;
+        fitPending.current = false;
+        const fit = list.find((s) => s.px >= need) ?? list[list.length - 1];
+        setStop(fit.name);
+        return;
+      }
+      const at = list[indexRef.current];
+      const half = list.find((s) => s.name === 'half');
+      if (grew && at?.name === 'peek' && half && need > at.px) setStop('half');
     };
     const ro = new ResizeObserver(grow);
     ro.observe(content);
     return () => ro.disconnect();
-  }, [autoGrow, hidden, offsetBottom]);
+  }, [autoGrow, hidden]);
 
-  const moveTo = (next: number | ((s: number) => number)) => {
-    userMoved.current = true;
-    setStop(next);
+  useEffect(() => {
+    const field = pendingField.current;
+    if (!field) return;
+    pendingField.current = null;
+    if (document.activeElement === field)
+      field.scrollIntoView({ block: 'nearest' });
+  }, [viewport.inset]);
+
+  const onFocusIn = (e: React.FocusEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement;
+    if (target.matches('input, textarea')) pendingField.current = target;
   };
+
+  const step = useCallback(() => {
+    const list = stopsRef.current;
+    const i = indexRef.current;
+    const next = i >= list.length - 1 ? Math.max(0, i - 1) : i + 1;
+    settle(list[next].name, true);
+  }, [settle]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || !e.isPrimary) return;
     const target = e.target as HTMLElement;
-    if (target.closest('button, a, input') && !target.closest('[data-sheet-grip]')) return;
-    const startH = sheetRef.current?.getBoundingClientRect().height ?? stopPx(stop);
-    drag.current = { startY: e.clientY, startH, moved: false };
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-  };
-
-  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const d = drag.current;
-    if (!d) return;
-    const dy = d.startY - e.clientY;
-    if (!d.moved && Math.abs(dy) <= TAP_SLOP) return;
-    d.moved = true;
-    setDragHeight(Math.max(SHEET_MIN, Math.min(d.startH + dy, maxPx())));
-  };
-
-  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    const d = drag.current;
-    drag.current = null;
-    e.currentTarget.releasePointerCapture?.(e.pointerId);
-    if (!d || !d.moved) return;
-    const h = sheetRef.current?.getBoundingClientRect().height ?? d.startH;
-    let nearest = 0;
-    SHEET_STOPS.forEach((_, i) => {
-      if (Math.abs(stopPx(i) - h) < Math.abs(stopPx(nearest) - h)) nearest = i;
-    });
-    suppressClick.current = true;
-    setDragHeight(null);
-    moveTo(nearest);
-  };
-
-  const onGripClick = () => {
-    if (suppressClick.current) {
-      suppressClick.current = false;
+    if (target.closest(FIELD_SELECTOR)) return;
+    if (
+      !target.closest('.ads-mappanel-sheet-head') &&
+      !target.closest(DRAG_SELECTOR)
+    )
       return;
+    const node = sheetRef.current;
+    if (!node) return;
+    const sheet: HTMLDivElement = node;
+    const pointerId = e.pointerId;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const startH = sheet.getBoundingClientRect().height;
+    const onGrip = !!target.closest('[data-sheet-grip]');
+    const samples: { t: number; y: number }[] = [{ t: e.timeStamp, y: startY }];
+    let moved = false;
+    let h = startH;
+
+    const finish = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      if (sheet.hasPointerCapture?.(pointerId))
+        sheet.releasePointerCapture(pointerId);
+      dragging.current = false;
+      delete sheet.dataset.dragging;
+    };
+
+    const snap = (speed: number) => {
+      const list = stopsRef.current;
+      let target = 0;
+      if (Math.abs(speed) > FLICK_SPEED) {
+        if (speed > 0) {
+          const above = list.findIndex((s) => s.px > h + 1);
+          target = above >= 0 ? above : list.length - 1;
+        } else {
+          let below = -1;
+          list.forEach((s, i) => {
+            if (s.px < h - 1) below = i;
+          });
+          target = below >= 0 ? below : 0;
+        }
+      } else {
+        list.forEach((s, i) => {
+          if (Math.abs(s.px - h) < Math.abs(list[target].px - h)) target = i;
+        });
+      }
+      sheet.style.height = `${Math.round(list[target].px)}px`;
+      settle(list[target].name, true);
+    };
+
+    function onMove(ev: PointerEvent) {
+      if (ev.pointerId !== pointerId) return;
+      const dx = ev.clientX - startX;
+      const dy = startY - ev.clientY;
+      if (!moved) {
+        if (Math.abs(dx) > TAP_SLOP && Math.abs(dx) > Math.abs(dy)) {
+          finish();
+          return;
+        }
+        if (Math.abs(dy) <= TAP_SLOP) return;
+        moved = true;
+        dragging.current = true;
+        sheet.dataset.dragging = '';
+        sheet.setPointerCapture?.(pointerId);
+      }
+      const list = stopsRef.current;
+      h = Math.max(list[0].px, Math.min(startH + dy, list[list.length - 1].px));
+      sheet.style.height = `${Math.round(h)}px`;
+      samples.push({ t: ev.timeStamp, y: ev.clientY });
+      while (samples.length > 2 && ev.timeStamp - samples[0].t > SAMPLE_MS)
+        samples.shift();
     }
-    moveTo((s) => (s + 1) % SHEET_STOPS.length);
+
+    function onUp(ev: PointerEvent) {
+      if (ev.pointerId !== pointerId) return;
+      finish();
+      if (!moved) {
+        if (onGrip) step();
+        return;
+      }
+      const first = samples[0];
+      const dt = ev.timeStamp - first.t;
+      const speed =
+        dt > 0 && ev.timeStamp - samples[samples.length - 1].t <= SAMPLE_MS
+          ? (first.y - ev.clientY) / dt
+          : 0;
+      snap(speed);
+    }
+
+    function onCancel(ev: PointerEvent) {
+      if (ev.pointerId !== pointerId) return;
+      finish();
+      if (moved) snap(0);
+    }
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+  };
+
+  const onGripClick = (e: React.MouseEvent) => {
+    if (e.detail === 0) step();
   };
 
   const onGripKey = (e: React.KeyboardEvent) => {
+    const list = stopsRef.current;
+    const i = indexRef.current;
     if (e.key === 'ArrowUp') {
       e.preventDefault();
-      moveTo((s) => Math.min(s + 1, last));
+      settle(list[Math.min(i + 1, list.length - 1)].name, true);
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
-      moveTo((s) => Math.max(s - 1, 0));
+      settle(list[Math.max(i - 1, 0)].name, true);
     }
   };
-
-  const atTop = stop === last;
-  const stepLabel = atTop ? uiText('mappanel.collapse', 'Collapse') : uiText('mappanel.expand', 'Expand');
-  const height =
-    dragHeight != null
-      ? `${dragHeight}px`
-      : `min(${SHEET_STOPS[stop] * 100}dvh, calc(100dvh - ${SHEET_TOPBAR + offsetBottom}px))`;
 
   return (
     <Portal>
@@ -172,25 +448,19 @@ export function BottomSheet({
         withBorder
         role="region"
         aria-label={typeof title === 'string' ? title : undefined}
-        data-stop={stop}
+        data-stop={current.name}
         aria-hidden={hidden || undefined}
+        onPointerDown={onPointerDown}
+        onFocus={onFocusIn}
         style={{
           display: hidden ? 'none' : undefined,
-          bottom: offsetBottom,
-          height,
+          bottom: offsetBottom + viewport.inset,
+          height: `${Math.round(current.px)}px`,
           maxWidth: 'none',
           zIndex,
-          transition: dragHeight != null ? 'none' : 'height 200ms ease',
         }}
       >
-        <Box
-          bg={headerColor}
-          className="ads-mappanel-sheet-head"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerUp}
-        >
+        <Box ref={headRef} bg={headerColor} className="ads-mappanel-sheet-head">
           <UnstyledButton
             data-sheet-grip
             className="ads-mappanel-sheet-grip"
@@ -199,20 +469,15 @@ export function BottomSheet({
             onKeyDown={onGripKey}
           />
           <Group justify="space-between" wrap="nowrap" gap={4} px="xs" pb={4}>
-            <ActionIcon
-              variant="subtle"
-              color="dark"
-              aria-label={stepLabel}
-              onClick={() => moveTo(atTop ? 0 : stop + 1)}
-            >
-              {atTop ? <IconAngleDown /> : <IconAngleUp />}
-            </ActionIcon>
             <Box fw={600} fz="sm" className="ads-mappanel-sheet-title">
               {title}
             </Box>
             <Group gap={4} wrap="nowrap">
               {headerActions}
-              <CloseButton onClick={onClose} aria-label={uiText('mappanel.close', 'Close')} />
+              <CloseButton
+                onClick={onClose}
+                aria-label={uiText('mappanel.close', 'Close')}
+              />
             </Group>
           </Group>
         </Box>

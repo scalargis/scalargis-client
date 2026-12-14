@@ -20,7 +20,7 @@ import {
 import { useFooterHeight } from '../hooks/useFooterHeight';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useTopbarOffset } from '../hooks/useTopbarOffset';
-import { BottomSheet, SHEET_TOPBAR } from './BottomSheet';
+import { BottomSheet, SHEET_TOPBAR, type SheetStop } from './BottomSheet';
 import { uiText } from './i18n';
 
 interface MapPanelBase {
@@ -58,9 +58,11 @@ export interface FloatMapPanelProps extends MapPanelBase {
   transition?: MantineTransition;
   /** Space kept free under the card, to clear the app footer. Defaults to the measured viewer footer. */
   offsetBottom?: number;
-  /** Phone sheet: index into the 30, 55, and 85 percent stops. */
-  sheetInitialStop?: number;
-  /** Phone sheet: moves up to the smallest stop that fits the content, until the user moves it. */
+  /** Phone sheet: the stop at the first open. Default `peek`. */
+  sheetInitialStop?: SheetStop;
+  /** Phone sheet: key of the user's stop, kept for the page session. Defaults to the title when it is a string. */
+  sheetKey?: string;
+  /** Phone sheet: opens at the smallest stop that fits the content and lifts from peek to half when it grows, until the user moves it. */
   sheetAutoGrow?: boolean;
 }
 
@@ -113,6 +115,7 @@ export function MapPanel(props: MapPanelProps) {
             offsetBottom={offsetBottom}
             zIndex={PANEL_Z}
             initialStop={props.sheetInitialStop}
+            sheetKey={props.sheetKey ?? (typeof title === 'string' ? title : undefined)}
             autoGrow={props.sheetAutoGrow}
             hidden={!opened}
           >

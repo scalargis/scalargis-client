@@ -38,7 +38,7 @@ const en = {
   toolbar: { more: 'More actions' },
   dialog: { maximize: 'Maximize', restore: 'Restore', close: 'Close' },
   field: { required: 'This field is required' },
-  mappanel: { close: 'Close', expand: 'Expand', collapse: 'Collapse', resize: 'Resize panel' },
+  mappanel: { close: 'Close', resize: 'Resize panel' },
   userpicker: {
     label: 'Users',
     placeholder: 'Search by username or name',
@@ -71,7 +71,7 @@ const pt: typeof en = {
   toolbar: { more: 'Mais ações' },
   dialog: { maximize: 'Maximizar', restore: 'Restaurar', close: 'Fechar' },
   field: { required: 'Campo de preenchimento obrigatório' },
-  mappanel: { close: 'Fechar', expand: 'Expandir', collapse: 'Recolher', resize: 'Redimensionar painel' },
+  mappanel: { close: 'Fechar', resize: 'Redimensionar painel' },
   userpicker: {
     label: 'Utilizadores',
     placeholder: 'Pesquisar por username ou nome',
