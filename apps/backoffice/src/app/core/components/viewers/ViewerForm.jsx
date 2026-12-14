@@ -101,6 +101,10 @@ const VIEWER_FORM_KEYS = ['name', 'title', 'description', 'slug', 'keywords', 'i
 /** Splits the comma list of the viewer notification emails. */
 const splitEmails = (value) => (value ? value.split(',').map((e) => e.trim()).filter(Boolean) : []);
 
+/** True when a component of type ContactForm is in the list or in the children of one. */
+const hasContactForm = (components) => Array.isArray(components) && components.some((c) =>
+  c && typeof c === 'object' && (c.type === 'ContactForm' || hasContactForm(c.children)));
+
 const sortRolesArray = (data) => {
   if (!data) return data;
 
@@ -204,6 +208,7 @@ function ViewerForm(props) {
     }
   }, [configJson]);
   const badCodes = useMemo(() => unknownSharedCodes(sharedCodes(parsedConfig), sharedLibrary), [parsedConfig, sharedLibrary]);
+  const showContactFields = !parsedConfig || hasContactForm(parsedConfig.components);
 
   const API_URL = core.API_URL;
 
@@ -528,7 +533,7 @@ function ViewerForm(props) {
                 )} />
               </Grid.Col>
 
-              <Grid.Col span={{ base: 12, md: 6 }}>
+              {showContactFields && <Grid.Col span={{ base: 12, md: 6 }}>
                 <Controller name="email_notifications_admin" control={control} render={({ field }) => (
                   <TagsInput id="email_notifications_admin" label="Emails das mensagens de contacto"
                     description="Recebem as mensagens do formulário de contacto. Vazio: a lista da configuração do servidor."
@@ -548,7 +553,7 @@ function ViewerForm(props) {
                     checked={field.value !== false}
                     onChange={(e) => field.onChange(e.currentTarget.checked)} />
                 )} />
-              </Grid.Col>
+              </Grid.Col>}
 
               <Grid.Col span={{ base: 12, md: 6 }}>
                 <Input.Label>Perfis</Input.Label>
