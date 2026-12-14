@@ -142,5 +142,6 @@ export type {
 
 /* ─── Hooks ──────────────────────────────────────────────────────────── */
 export { useIsMobile } from './hooks/useIsMobile';
+export { useIsPhoneContainer } from './hooks/useIsPhoneContainer';
 export { useFooterHeight } from './hooks/useFooterHeight';
 export { useTopbarOffset } from './hooks/useTopbarOffset';

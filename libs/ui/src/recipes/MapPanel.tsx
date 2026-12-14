@@ -18,7 +18,7 @@ import {
 } from '@mantine/core';
 
 import { useFooterHeight } from '../hooks/useFooterHeight';
-import { useIsMobile } from '../hooks/useIsMobile';
+import { useIsPhoneContainer } from '../hooks/useIsPhoneContainer';
 import { useTopbarOffset } from '../hooks/useTopbarOffset';
 import { BottomSheet, SHEET_TOPBAR, type SheetStop } from './BottomSheet';
 import { uiText } from './i18n';
@@ -89,7 +89,7 @@ function MobilePill({ offsetBottom, children }: { offsetBottom: number; children
 export function MapPanel(props: MapPanelProps) {
   const { opened, onClose, title, size, collapsedControl, headerActions, headerColor, mobile = 'auto', children } =
     props;
-  const isMobile = useIsMobile() && mobile !== 'off';
+  const isMobile = useIsPhoneContainer() && mobile !== 'off';
   const footerHeight = useFooterHeight();
   const topbarOffset = useTopbarOffset(TOPBAR);
   const pill = opened ? null : collapsedControl;

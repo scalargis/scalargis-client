@@ -12,7 +12,7 @@ import {
 } from '@mantine/core';
 
 import { useFooterHeight } from '../hooks/useFooterHeight';
-import { useIsMobile } from '../hooks/useIsMobile';
+import { useIsPhoneContainer } from '../hooks/useIsPhoneContainer';
 import { BottomSheet } from './BottomSheet';
 import { DIALOG_DEFAULTS } from './dialogDefaults';
 import { IconWindowMaximize, IconWindowMinimize } from './icons';
@@ -59,7 +59,7 @@ export function Dialog({
   ...rootProps
 }: DialogProps) {
   const theme = useMantineTheme();
-  const isMobile = useIsMobile();
+  const isMobile = useIsPhoneContainer();
   const footerHeight = useFooterHeight();
   const [maximized, setMaximized] = useState(false);
   const phoneFull = isMobile && mobile === 'fullscreen';

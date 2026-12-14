@@ -24,6 +24,7 @@ export type SheetStop = 'peek' | 'half' | 'full';
 
 export const SHEET_TOPBAR = 50;
 const STOP_GAP = 48;
+const SHORT_SCREEN = 500;
 const HALF_SHARE = 0.5;
 const FULL_SHARE = 0.9;
 const TAP_SLOP = 5;
@@ -48,18 +49,20 @@ interface StopPx {
 function readViewport() {
   const vv = typeof window !== 'undefined' ? window.visualViewport : null;
   const inner = typeof window !== 'undefined' ? window.innerHeight : 0;
-  if (!vv) return { visible: inner, inset: 0 };
+  if (!vv) return { visible: inner, layout: inner, inset: 0 };
   return {
     visible: vv.height,
+    layout: inner,
     inset: Math.max(0, Math.round(inner - vv.height - vv.offsetTop)),
   };
 }
 
-/** Builds the stops in px from the visible height, and drops a stop too close to the one below. */
+/** Builds the stops in px from the visible height, drops half on a short screen, and drops a stop too close to the one below. */
 function buildStops(
   visible: number,
   offsetBottom: number,
   peek: number,
+  short: boolean,
 ): StopPx[] {
   const max = Math.max(0, visible - SHEET_TOPBAR - offsetBottom);
   const full = Math.min(FULL_SHARE * visible, max);
@@ -71,6 +74,7 @@ function buildStops(
   ];
   const kept: StopPx[] = [raw[0]];
   for (const s of raw.slice(1)) {
+    if (short && s.name === 'half') continue;
     if (s.px - kept[kept.length - 1].px >= STOP_GAP) kept.push(s);
   }
   return kept;
@@ -147,7 +151,12 @@ export function BottomSheet({
   const lastContentH = useRef(0);
   const pendingField = useRef<HTMLElement | null>(null);
 
-  const stops = buildStops(viewport.visible, offsetBottom, peekPx);
+  const stops = buildStops(
+    viewport.visible,
+    offsetBottom,
+    peekPx,
+    viewport.layout <= SHORT_SCREEN,
+  );
   const named: Record<SheetStop, number> = {
     peek: Math.min(peekPx, stops[stops.length - 1].px),
     half: HALF_SHARE * viewport.visible,
@@ -169,7 +178,9 @@ export function BottomSheet({
     const update = () =>
       setViewport((prev) => {
         const next = readViewport();
-        return prev.visible === next.visible && prev.inset === next.inset
+        return prev.visible === next.visible &&
+          prev.layout === next.layout &&
+          prev.inset === next.inset
           ? prev
           : next;
       });
