@@ -96,7 +96,7 @@ function schemaCountText({ warnings, infos }) {
 
 const VIEWER_FORM_KEYS = ['name', 'title', 'description', 'slug', 'keywords', 'is_active', 'show_help', 'show_credits',
   'show_contact', 'on_homepage', 'img_icon', 'img_logo', 'img_logo_alt', 'send_email_notifications_admin',
-  'email_notifications_admin'];
+  'email_notifications_admin', 'email_notifications_admin_roles'];
 
 /** Splits the comma list of the viewer notification emails. */
 const splitEmails = (value) => (value ? value.split(',').map((e) => e.trim()).filter(Boolean) : []);
@@ -167,6 +167,7 @@ function ViewerForm(props) {
   const [availableRoles, setAvailableRoles] = useState(null);
   const [selectedRoles, setSelectedRoles] = useState(null);
   const [removedRoles, setRemovedRoles] = useState(null);
+  const [roleNames, setRoleNames] = useState([]);
 
   const [selectedOwner, setSelectedOwner] = useState(data?.owner ? { id: data.owner.id, username: data.owner.username, name: data.owner.name, active: data.owner.active } : null);
 
@@ -234,6 +235,7 @@ function ViewerForm(props) {
       const rids = props?.data?.roles ? props.data.roles.map(v => v.id) : [];
       setAvailableRoles(sortRolesArray(roles_result.data.filter(v => !rids.includes(v.id))
         .map(r => { return { id: r.id, name: r.name} })));
+      setRoleNames((roles_result.data || []).map(r => r.name));
 
       const prints_result = result[1]?.data || [];
       setPrintsList(prints_result);
@@ -322,6 +324,7 @@ function ViewerForm(props) {
       on_homepage: formData.on_homepage,
       send_email_notifications_admin: formData.send_email_notifications_admin !== false,
       email_notifications_admin: splitEmails(formData.email_notifications_admin).join(',') || null,
+      email_notifications_admin_roles: formData.email_notifications_admin_roles?.length ? formData.email_notifications_admin_roles : null,
       img_icon: formData.img_icon ? formData.img_icon : null,
       img_logo: formData.img_logo ? formData.img_logo : null,
       img_logo_alt: formData.img_logo_alt ? formData.img_logo_alt : null,
@@ -360,6 +363,7 @@ function ViewerForm(props) {
       on_homepage: s.on_homepage,
       send_email_notifications_admin: s.send_email_notifications_admin !== false,
       email_notifications_admin: s.email_notifications_admin || null,
+      email_notifications_admin_roles: s.email_notifications_admin_roles?.length ? s.email_notifications_admin_roles : null,
       img_icon: s.img_icon || null,
       img_logo: s.img_logo || null,
       img_logo_alt: s.img_logo_alt || null,
@@ -529,6 +533,15 @@ function ViewerForm(props) {
                   <TagsInput id="email_notifications_admin" label="Emails das mensagens de contacto"
                     description="Recebem as mensagens do formulário de contacto. Vazio: a lista da configuração do servidor."
                     value={splitEmails(field.value)} onChange={(v) => field.onChange(v.join(','))} />
+                )} />
+                <Controller name="email_notifications_admin_roles" control={control} render={({ field }) => (
+                  <MultiSelect id="email_notifications_admin_roles" mt="xs"
+                    label="Perfis que recebem as mensagens de contacto"
+                    description="Os utilizadores ativos destes perfis recebem as mensagens, além dos emails acima."
+                    data={[...new Set([...roleNames, ...(field.value || [])])].sort((a, b) => a.localeCompare(b))}
+                    value={field.value || []}
+                    onChange={(v) => field.onChange(v.length ? v : null)}
+                    placeholder="Selecionar" searchable clearable />
                 )} />
                 <Controller name="send_email_notifications_admin" control={control} render={({ field }) => (
                   <Switch size="md" mt="xs" label="Enviar email das mensagens de contacto"
