@@ -58,6 +58,10 @@ export interface FloatMapPanelProps extends MapPanelBase {
   transition?: MantineTransition;
   /** Space kept free under the card, to clear the app footer. Defaults to the measured viewer footer. */
   offsetBottom?: number;
+  /** Phone sheet: index into the 30, 55, and 85 percent stops. */
+  sheetInitialStop?: number;
+  /** Phone sheet: moves up to the smallest stop that fits the content, until the user moves it. */
+  sheetAutoGrow?: boolean;
 }
 
 export type MapPanelProps = DockMapPanelProps | FloatMapPanelProps;
@@ -108,6 +112,8 @@ export function MapPanel(props: MapPanelProps) {
             onClose={onClose}
             offsetBottom={offsetBottom}
             zIndex={PANEL_Z}
+            initialStop={props.sheetInitialStop}
+            autoGrow={props.sheetAutoGrow}
             hidden={!opened}
           >
             {children}

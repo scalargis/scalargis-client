@@ -596,6 +596,12 @@
   overflow-x: hidden;
 }
 
+.ads-mappanel-sheet-content {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
 /* ─── DataGrid phone cards ─────────────────────────────────────────── */
 .ads-datagrid-card + .ads-datagrid-card {
   border-top: 1px solid var(--mantine-color-neutral-2);

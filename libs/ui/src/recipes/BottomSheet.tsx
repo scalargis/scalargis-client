@@ -1,6 +1,6 @@
 /** Phone bottom sheet with three height stops, shared by MapPanel and Dialog. */
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActionIcon, Box, CloseButton, Group, Paper, Portal, UnstyledButton } from '@mantine/core';
 import { useWindowEvent } from '@mantine/hooks';
 
@@ -11,6 +11,11 @@ export const SHEET_TOPBAR = 50;
 export const SHEET_STOPS = [0.3, 0.55, 0.85];
 const SHEET_MIN = 80;
 const TAP_SLOP = 5;
+const LAST_STOP = SHEET_STOPS.length - 1;
+
+const sheetMaxPx = (offsetBottom: number) => window.innerHeight - SHEET_TOPBAR - offsetBottom;
+const sheetStopPx = (i: number, offsetBottom: number) =>
+  Math.min(SHEET_STOPS[i] * window.innerHeight, sheetMaxPx(offsetBottom));
 
 export interface BottomSheetProps {
   title?: React.ReactNode;
@@ -26,6 +31,8 @@ export interface BottomSheetProps {
   zIndex: number;
   /** Index into the 30, 55, and 85 percent stops. */
   initialStop?: number;
+  /** Moves the sheet up to the smallest stop that fits the content, until the user moves it. */
+  autoGrow?: boolean;
   /** Close on the Escape key. */
   closeOnEscape?: boolean;
   /** Hides the sheet and keeps its body mounted. */
@@ -43,6 +50,7 @@ export function BottomSheet({
   footer,
   zIndex,
   initialStop = 0,
+  autoGrow = false,
   closeOnEscape = false,
   hidden = false,
   children,
@@ -50,6 +58,9 @@ export function BottomSheet({
   const [stop, setStop] = useState(initialStop);
   const [dragHeight, setDragHeight] = useState<number | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const userMoved = useRef(false);
   const drag = useRef<{ startY: number; startH: number; moved: boolean } | null>(null);
   const suppressClick = useRef(false);
 
@@ -57,9 +68,43 @@ export function BottomSheet({
     if (closeOnEscape && !hidden && e.key === 'Escape') onClose();
   });
 
-  const maxPx = () => window.innerHeight - SHEET_TOPBAR - offsetBottom;
-  const stopPx = (i: number) => Math.min(SHEET_STOPS[i] * window.innerHeight, maxPx());
-  const last = SHEET_STOPS.length - 1;
+  const maxPx = () => sheetMaxPx(offsetBottom);
+  const stopPx = (i: number) => sheetStopPx(i, offsetBottom);
+  const last = LAST_STOP;
+
+  useEffect(() => {
+    if (hidden) userMoved.current = false;
+  }, [hidden]);
+
+  useEffect(() => {
+    const sheet = sheetRef.current;
+    const body = bodyRef.current;
+    const content = contentRef.current;
+    if (!autoGrow || hidden || !sheet || !body || !content || typeof ResizeObserver === 'undefined') return;
+    const grow = () => {
+      if (userMoved.current || drag.current) return;
+      const cs = getComputedStyle(body);
+      const need =
+        sheet.offsetHeight -
+        body.clientHeight +
+        content.offsetHeight +
+        parseFloat(cs.paddingTop) +
+        parseFloat(cs.paddingBottom);
+      setStop((s) => {
+        let i = s;
+        while (i < LAST_STOP && sheetStopPx(i, offsetBottom) < need) i++;
+        return i;
+      });
+    };
+    const ro = new ResizeObserver(grow);
+    ro.observe(content);
+    return () => ro.disconnect();
+  }, [autoGrow, hidden, offsetBottom]);
+
+  const moveTo = (next: number | ((s: number) => number)) => {
+    userMoved.current = true;
+    setStop(next);
+  };
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
@@ -90,7 +135,7 @@ export function BottomSheet({
     });
     suppressClick.current = true;
     setDragHeight(null);
-    setStop(nearest);
+    moveTo(nearest);
   };
 
   const onGripClick = () => {
@@ -98,16 +143,16 @@ export function BottomSheet({
       suppressClick.current = false;
       return;
     }
-    setStop((s) => (s + 1) % SHEET_STOPS.length);
+    moveTo((s) => (s + 1) % SHEET_STOPS.length);
   };
 
   const onGripKey = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setStop((s) => Math.min(s + 1, last));
+      moveTo((s) => Math.min(s + 1, last));
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setStop((s) => Math.max(s - 1, 0));
+      moveTo((s) => Math.max(s - 1, 0));
     }
   };
 
@@ -158,7 +203,7 @@ export function BottomSheet({
               variant="subtle"
               color="dark"
               aria-label={stepLabel}
-              onClick={() => setStop(atTop ? 0 : stop + 1)}
+              onClick={() => moveTo(atTop ? 0 : stop + 1)}
             >
               {atTop ? <IconAngleDown /> : <IconAngleUp />}
             </ActionIcon>
@@ -171,8 +216,14 @@ export function BottomSheet({
             </Group>
           </Group>
         </Box>
-        <Box p="sm" className="ads-mappanel-sheet-body">
-          {children}
+        <Box ref={bodyRef} p="sm" className="ads-mappanel-sheet-body">
+          {autoGrow ? (
+            <div ref={contentRef} className="ads-mappanel-sheet-content">
+              {children}
+            </div>
+          ) : (
+            children
+          )}
         </Box>
         {footer && <Box className="ads-dialog__footer">{footer}</Box>}
       </Paper>
