@@ -8,7 +8,8 @@ export const USER_PICKER_TEXTS = {
   username: 'Username',
   name: 'Nome',
   noRecords: 'Não foram encontrados utilizadores.',
-  truncated: 'Só aparecem os primeiros resultados. Escreva mais letras para restringir a lista.'
+  truncated: 'Só aparecem os primeiros resultados. Escreva mais letras para restringir a lista.',
+  range: '{{from}}–{{to}} de {{total}}'
 };
 
 const toUser = (u) => ({ id: u.id, username: u.username, name: u.name, active: u.active });

@@ -1,5 +1,5 @@
 import React, { cloneElement, useEffect, useMemo, useRef, useState } from 'react';
-import { Input, Popover, Stack, Text, TextInput, type PopoverProps } from '@mantine/core';
+import { Group, Input, Pagination, Popover, Stack, Text, TextInput, type PopoverProps } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 
 import { DataGrid, type DataGridColumn } from './DataGrid';
@@ -24,6 +24,7 @@ export type UserPickerTexts = {
   name?: string;
   noRecords?: string;
   truncated?: string;
+  range?: string;
 };
 
 /** Props of the UserPicker recipe. */
@@ -103,6 +104,14 @@ export function UserPicker({
     },
   });
 
+  const pages = Math.max(1, Math.ceil(result.total / perPage));
+  const from = result.total ? (page - 1) * perPage + 1 : 0;
+  const to = Math.min(page * perPage, result.total);
+  const range = (texts?.range ?? uiText('userpicker.range', '{{from}}–{{to}} of {{total}}', { from, to, total: result.total }))
+    .replace('{{from}}', String(from))
+    .replace('{{to}}', String(to))
+    .replace('{{total}}', String(result.total));
+
   const select = (user: UserPickerUser) => {
     onSelect(user);
     if (closeOnSelect) setOpened(false);
@@ -134,13 +143,15 @@ export function UserPicker({
             columns={columns}
             fetching={loading}
             minHeight={records.length ? undefined : 150}
-            totalRecords={result.total}
-            recordsPerPage={perPage}
-            page={page}
-            onPageChange={setPage}
             onRowClick={({ record }) => select(record)}
             noRecordsText={texts?.noRecords ?? uiText('userpicker.noRecords', 'No users found.')}
           />
+          {result.total > 0 && (
+            <Group justify="space-between" wrap="wrap" gap="xs">
+              <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>{range}</Text>
+              <Pagination size="sm" total={pages} value={page} onChange={setPage} siblings={1} boundaries={1} gap={4} />
+            </Group>
+          )}
           {result.truncated && (
             <Text size="xs" c="dimmed">
               {texts?.truncated ?? uiText('userpicker.truncated', 'Only the first matches show. Type more letters to narrow the list.')}

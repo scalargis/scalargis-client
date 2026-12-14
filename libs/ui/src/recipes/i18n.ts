@@ -46,6 +46,7 @@ const en = {
     name: 'Name',
     noRecords: 'No users found.',
     truncated: 'Only the first matches show. Type more letters to narrow the list.',
+    range: '{{from}}–{{to}} of {{total}}',
   },
 };
 
@@ -78,6 +79,7 @@ const pt: typeof en = {
     name: 'Nome',
     noRecords: 'Não foram encontrados utilizadores.',
     truncated: 'Só aparecem os primeiros resultados. Escreva mais letras para restringir a lista.',
+    range: '{{from}}–{{to}} de {{total}}',
   },
 };
 
