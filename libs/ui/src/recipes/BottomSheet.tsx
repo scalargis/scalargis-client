@@ -141,7 +141,12 @@ export function BottomSheet({
   const [stop, setStop] = useState<SheetStop>(memory?.stop ?? initialStop);
   const [viewport, setViewport] = useState(readViewport);
   const [peekPx, setPeekPx] = useState(0);
-  const sheetRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const [sheetNode, setSheetNode] = useState<HTMLDivElement | null>(null);
+  const attachSheet = useCallback((node: HTMLDivElement | null) => {
+    sheetRef.current = node;
+    setSheetNode(node);
+  }, []);
   const headRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -198,7 +203,7 @@ export function BottomSheet({
   const measurePeek = useCallback(() => {
     const head = headRef.current;
     const body = bodyRef.current;
-    if (!head || !body || hidden) return;
+    if (!head || !body || hidden || body.scrollTop > 0) return;
     const bodyTop = body.getBoundingClientRect().top;
     let dragBottom = 0;
     body.querySelectorAll<HTMLElement>(DRAG_SELECTOR).forEach((el) => {
@@ -249,7 +254,7 @@ export function BottomSheet({
       ro?.disconnect();
       mo?.disconnect();
     };
-  }, [hidden, measurePeek]);
+  }, [hidden, measurePeek, sheetNode]);
 
   const settle = useCallback(
     (next: SheetStop, byUser: boolean) => {
@@ -308,7 +313,7 @@ export function BottomSheet({
     const ro = new ResizeObserver(grow);
     ro.observe(content);
     return () => ro.disconnect();
-  }, [autoGrow, hidden]);
+  }, [autoGrow, hidden, sheetNode]);
 
   useEffect(() => {
     const field = pendingField.current;
@@ -453,7 +458,7 @@ export function BottomSheet({
   return (
     <Portal>
       <Paper
-        ref={sheetRef}
+        ref={attachSheet}
         className="ads-mappanel-sheet"
         shadow="md"
         withBorder
