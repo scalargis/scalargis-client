@@ -15,7 +15,6 @@ import {
   LoadingOverlay,
   MultiSelect,
   Paper,
-  Popover,
   Stack,
   Switch,
   Tabs,
@@ -24,10 +23,11 @@ import {
   TextInput,
 } from '@mantine/core';
 import { findUnknownKeys, getViewerConfigSchema, validateViewerConfig, describeViewerConfigFault } from '@scalargis/components';
-import { CodeEditor, jsonPointerRange, DataGrid, notify, IconX, IconAlertTriangle, IconUndo, IconRefresh, IconSearch, IconArrowLeft, IconSave, IconHome, IconCog, IconPrint, IconHistory, IconFileEdit, IconPlus } from '@scalargis/ui';
+import { CodeEditor, jsonPointerRange, UserPicker, notify, IconX, IconAlertTriangle, IconUndo, IconRefresh, IconSearch, IconArrowLeft, IconSave, IconHome, IconCog, IconPrint, IconHistory, IconFileEdit, IconPlus } from '@scalargis/ui';
 
 import AppContext from '../../../AppContext';
 import { componentSchemas } from './outsideComponentSchemas';
+import { searchUsers, findUserByEmail, findUserById } from '../common/searchUsers';
 import dataProvider from '../../../service/DataProvider';
 import { useRecordNavigation } from '../common/useRecord';
 import { useChangeSummary } from '../common/ChangeSummary';
@@ -168,15 +168,7 @@ function ViewerForm(props) {
   const [selectedRoles, setSelectedRoles] = useState(null);
   const [removedRoles, setRemovedRoles] = useState(null);
 
-  const [availableUsers, setAvailableUsers] = useState(null);
   const [selectedOwner, setSelectedOwner] = useState(data?.owner ? { id: data.owner.id, username: data.owner.username, name: data.owner.name, active: data.owner.active } : null);
-
-  // Owner picker (Prime OverlayPanel + DataTable): a Popover with a
-  // client-side DataGrid over the fetched users list.
-  const [ownerPickerOpened, setOwnerPickerOpened] = useState(false);
-  const [ownerSearch, setOwnerSearch] = useState('');
-  const [ownerPage, setOwnerPage] = useState(1);
-  const [ownerSortStatus, setOwnerSortStatus] = useState({ columnAccessor: 'username', direction: 'asc' });
 
   const [printsList, setPrintsList] = useState([]);
   const [groupsList, setGroupsList] = useState([]);
@@ -235,7 +227,6 @@ function ViewerForm(props) {
 
     Promise.all([
       dataProvider(API_URL + '/security').getList('roles', params).catch((error) => error),
-      dataProvider(API_URL + '/security').getList('users', params).catch((error) => error),
       dataProvider(API_URL + '/portal').getList('prints', params).catch((error) => error),
       dataProvider(API_URL + '/portal').getList('prints/groups', params_print_groups).catch((error) => error)
     ]).then((result) => {
@@ -244,18 +235,9 @@ function ViewerForm(props) {
       setAvailableRoles(sortRolesArray(roles_result.data.filter(v => !rids.includes(v.id))
         .map(r => { return { id: r.id, name: r.name} })));
 
-      setAvailableUsers(result[1].data.map( u => { return { id: u.id, username: u.username, name: u.name, active: u.active}}));
-
-      if (!(props?.data?.id)) {
-        const owner = result[1].data.find(u => u.email === props.auth.data.username);
-        if (owner) {
-          setSelectedOwner({ id: owner.id, username: owner.username, name: owner.name, active: owner.active});
-        }
-      }
-
-      const prints_result = result[2]?.data || [];
+      const prints_result = result[1]?.data || [];
       setPrintsList(prints_result);
-      const groups_result = result[3]?.data || [];
+      const groups_result = result[2]?.data || [];
       setGroupsList(groups_result);
 
       setIsLoading(false);
@@ -263,7 +245,15 @@ function ViewerForm(props) {
     }).catch((error) => {
       setIsLoading(false);
     });
+
+    if (!(props?.data?.id)) {
+      findUserByEmail(API_URL, props.auth?.data?.username).then((owner) => {
+        if (owner) setSelectedOwner(owner);
+      }).catch(() => null);
+    }
   }, []);
+
+  const searchOwner = useCallback((query) => searchUsers(API_URL, query), [API_URL]);
 
   // Close a left-behind search panel when leaving a tab so it isn't sitting
   // open the next time the tab is revealed.
@@ -389,8 +379,12 @@ function ViewerForm(props) {
       const allRoles = [...roles, ...(availableRoles || [])];
       setRoles(sortRolesArray(allRoles.filter((r) => p.roles.includes(r.id))));
       setAvailableRoles(sortRolesArray(allRoles.filter((r) => !p.roles.includes(r.id))));
-      const owner = (availableUsers || []).find((u) => u.id === p.owner_id);
-      setSelectedOwner(owner ? { ...owner } : (p.owner_id ? { id: p.owner_id } : null));
+      setSelectedOwner(p.owner_id ? { id: p.owner_id } : null);
+      if (p.owner_id) {
+        findUserById(API_URL, p.owner_id).then((owner) => {
+          if (owner) setSelectedOwner((cur) => (cur?.id === owner.id ? owner : cur));
+        }).catch(() => null);
+      }
       setPrintChilds({ prints: p.prints, groups: p.print_groups });
     }
   });
@@ -432,31 +426,6 @@ function ViewerForm(props) {
     }
     return undefined;
   };
-
-  const filteredUsers = useMemo(() => {
-    const query = ownerSearch.trim().toLowerCase();
-    const filtered = (availableUsers || []).filter((u) =>
-      !query ||
-      (u.username || '').toLowerCase().includes(query) ||
-      (u.name || '').toLowerCase().includes(query)
-    );
-    const dir = ownerSortStatus.direction === 'desc' ? -1 : 1;
-    return [...filtered].sort((a, b) => {
-      const va = String(a[ownerSortStatus.columnAccessor] || '').toLowerCase();
-      const vb = String(b[ownerSortStatus.columnAccessor] || '').toLowerCase();
-      return (va > vb ? 1 : va < vb ? -1 : 0) * dir;
-    });
-  }, [availableUsers, ownerSearch, ownerSortStatus]);
-
-  const ownerPageRecords = filteredUsers.slice((ownerPage - 1) * 10, ownerPage * 10);
-
-  const ownerColumns = useMemo(
-    () => [
-      { accessor: 'username', title: 'Username', sortable: true },
-      { accessor: 'name', title: 'Nome', sortable: true }
-    ],
-    []
-  );
 
   const ownerIcon = selectedOwner?.id > 0
     ? (selectedOwner.active ? 'fas fa-user-alt' : 'fas fa-user-alt-slash')
@@ -517,45 +486,11 @@ function ViewerForm(props) {
                     style={{ flex: 1 }}
                   />
 
-                  <Popover
-                    opened={ownerPickerOpened}
-                    onChange={setOwnerPickerOpened}
-                    width={450}
-                    position="bottom-end"
-                    shadow="md"
-                    withArrow
-                    trapFocus
-                  >
-                    <Popover.Target>
-                      <ActionIcon type="button" size="input-md" aria-label="Alterar dono" title="Alterar"
-                        onClick={() => setOwnerPickerOpened((o) => !o)}>
-                        <i className="fas fa-user-edit" />
-                      </ActionIcon>
-                    </Popover.Target>
-                    <Popover.Dropdown>
-                      <Stack gap="xs">
-                        <Input.Label>Utilizadores</Input.Label>
-                        <TextInput
-                          placeholder="Pesquisar"
-                          value={ownerSearch}
-                          onChange={(e) => { setOwnerSearch(e.currentTarget.value); setOwnerPage(1); }}
-                        />
-                        <DataGrid
-                          idAccessor="id"
-                          records={ownerPageRecords}
-                          totalRecords={filteredUsers.length}
-                          page={ownerPage}
-                          onPageChange={setOwnerPage}
-                          recordsPerPage={10}
-                          sortStatus={ownerSortStatus}
-                          onSortStatusChange={(sortStatus) => { setOwnerSortStatus(sortStatus); setOwnerPage(1); }}
-                          columns={ownerColumns}
-                          onRowClick={({ record }) => { setSelectedOwner({ ...record }); setOwnerPickerOpened(false); }}
-                          noRecordsText="Não foram encontrados registos."
-                        />
-                      </Stack>
-                    </Popover.Dropdown>
-                  </Popover>
+                  <UserPicker search={searchOwner} onSelect={setSelectedOwner}>
+                    <ActionIcon type="button" size="input-md" aria-label="Alterar dono" title="Alterar">
+                      <i className="fas fa-user-edit" />
+                    </ActionIcon>
+                  </UserPicker>
 
                   { (selectedOwner?.id > 0) &&
                     <ActionIcon type="button" size="input-md" color="danger" aria-label="Remover dono"

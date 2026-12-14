@@ -1,4 +1,4 @@
-import React, { useContext, useState, useEffect } from 'react';
+import React, { useCallback, useContext, useState, useEffect } from 'react';
 import { connect } from 'react-redux';
 import { useForm } from 'react-hook-form';
 import {
@@ -14,11 +14,12 @@ import {
   Stack,
   TextInput,
 } from '@mantine/core';
-import { notify, IconAlertTriangle, IconArrowLeft, IconSave } from '@scalargis/ui';
+import { notify, UserPicker, IconAlertTriangle, IconArrowLeft, IconPlus, IconSave } from '@scalargis/ui';
 
 import AppContext from '../../../AppContext';
 import dataProvider from '../../../service/DataProvider';
 import { useRecordNavigation } from '../common/useRecord';
+import { searchUsers } from '../common/searchUsers';
 
 const sortRolesArray = (data) => {
   if (!data) return data;
@@ -81,8 +82,6 @@ function GroupForm(props) {
   const [removedRoles, setRemovedRoles] = useState(null);
 
   const [users, setUsers] = useState(props?.data?.users ? sortUsersArray([...props.data.users]) : []);
-  const [availableUsers, setAvailableUsers] = useState(null);
-  const [selectedUsers, setSelectedUsers] = useState(null);
   const [removedUsers, setRemovedUsers] = useState(null);
 
   const { core } = useContext(AppContext);
@@ -101,18 +100,12 @@ function GroupForm(props) {
     }
 
     Promise.all([
-      dataProvider(API_URL + '/security').getList('roles', params).catch((error) => error),
-      dataProvider(API_URL + '/security').getList('users', params).catch((error) => error)
+      dataProvider(API_URL + '/security').getList('roles', params).catch((error) => error)
     ]).then((result) => {
       const roles_result = result[0];
       const rids = props?.data?.roles ? props.data.roles.map(v => v.id) : [];
       setAvailableRoles(sortRolesArray(roles_result.data.filter(v => !rids.includes(v.id))
         .map(r => { return { id: r.id, name: r.name} })));
-
-      const users_result = result[1];
-      const gids = props?.data?.users ? props.data.users.map(v => v.id) : [];
-      setAvailableUsers(sortUsersArray(users_result.data.filter(v => !gids.includes(v.id))
-        .map(g => { return { id: g.id, name: g.name} })));
 
     }).catch((error) => {
       console.log(error)
@@ -145,29 +138,22 @@ function GroupForm(props) {
     setSelectedRoles(null);
   }
 
-  const addUsers = () => {
-    if (!availableUsers || !selectedUsers) return;
+  const searchMembers = useCallback((query) => searchUsers(API_URL, query), [API_URL]);
 
-    const ids = selectedUsers.map(Number);
-    const new_users = availableUsers.filter(v => ids.includes(v.id));
-    const new_available_users = availableUsers.filter(v => !ids.includes(v.id));
-
-    setUsers(sortUsersArray([...users, ...new_users]));
-    setAvailableUsers(sortUsersArray([...new_available_users]));
-    setSelectedUsers(null);
+  const addUser = (user) => {
+    setUsers((current) => current.some(v => v.id === user.id)
+      ? current
+      : sortUsersArray([...current, { id: user.id, name: user.name || user.username || String(user.id) }]));
     setRemovedUsers(null);
   }
 
   const removeUsers = () => {
     if (!removedUsers) return;
 
-    const new_available_users = users.filter(v => removedUsers.includes(v.id));
     const new_users = users.filter(v => !removedUsers.includes(v.id));
 
     setUsers(sortUsersArray([...new_users]));
-    setAvailableUsers(sortUsersArray([...availableUsers, ...new_available_users]));
     setRemovedUsers(null);
-    setSelectedUsers(null);
   }
 
   const { goBack, openCreated } = useRecordNavigation('/security/groups');
@@ -300,25 +286,14 @@ function GroupForm(props) {
             <Grid.Col span={{ base: 12, md: 6 }}>
               <Input.Label>Utilizadores</Input.Label>
               <Paper p="md" pt="lg">
-                { (availableUsers && availableUsers.length > 0) &&
-                <>
-                <Box p="xs" mb="sm">
-                  <MultiSelect
-                    data={availableUsers.map(u => ({ value: String(u.id), label: u.name }))}
-                    value={selectedUsers || []}
-                    onChange={(value) => setSelectedUsers(value.length ? value : null)}
-                    placeholder="Selecionar"
-                    searchable clearable />
-                </Box>
-                <Grid gap="sm">
+                <Grid gap="sm" mb="sm">
                   <Grid.Col ta="center" span="auto">
-                      <Button type="button"
-                        disabled={(!selectedUsers || selectedUsers.length === 0)}
-                      onClick={addUsers}>Adicionar</Button>
+                    <UserPicker search={searchMembers} onSelect={addUser} closeOnSelect={false}
+                      excludeIds={users.map(v => v.id)} position="bottom">
+                      <Button type="button" leftSection={<IconPlus />}>Adicionar</Button>
+                    </UserPicker>
                   </Grid.Col>
                 </Grid>
-                </>
-                }
                 { (users && users.length > 0) ?
                   <>
                   <Box pt="xs" p="xs" mb="sm">

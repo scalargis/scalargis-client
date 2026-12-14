@@ -39,6 +39,14 @@ const en = {
   dialog: { maximize: 'Maximize', restore: 'Restore', close: 'Close' },
   field: { required: 'This field is required' },
   mappanel: { close: 'Close', expand: 'Expand', collapse: 'Collapse', resize: 'Resize panel' },
+  userpicker: {
+    label: 'Users',
+    placeholder: 'Search by username or name',
+    username: 'Username',
+    name: 'Name',
+    noRecords: 'No users found.',
+    more: 'Showing {{shown}} of {{total}}. Type more letters to narrow the list.',
+  },
 };
 
 const pt: typeof en = {
@@ -63,6 +71,14 @@ const pt: typeof en = {
   dialog: { maximize: 'Maximizar', restore: 'Restaurar', close: 'Fechar' },
   field: { required: 'Campo de preenchimento obrigatório' },
   mappanel: { close: 'Fechar', expand: 'Expandir', collapse: 'Recolher', resize: 'Redimensionar painel' },
+  userpicker: {
+    label: 'Utilizadores',
+    placeholder: 'Pesquisar por username ou nome',
+    username: 'Username',
+    name: 'Nome',
+    noRecords: 'Não foram encontrados utilizadores.',
+    more: 'Mostra {{shown}} de {{total}}. Escreva mais letras para restringir a lista.',
+  },
 };
 
 /** Idempotent; safe to call on every render. `pt-PT` resolves to the `pt`
