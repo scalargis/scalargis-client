@@ -1,4 +1,5 @@
 import { getCenter, getHeight, getWidth } from 'ol/extent';
+import { metresToUnits } from './metres';
 
 /** Names of the core tools that can hold the map clicks in `viewer.exclusive_mapcontrol`. */
 export const MAP_TOOLS = Object.freeze({
@@ -35,4 +36,13 @@ export function applyMinScale(extent, map, minScale, getResolutionForScale) {
   if (getWidth(extent) >= width || getHeight(extent) >= height) return extent;
   const [x, y] = getCenter(extent);
   return [x - width / 2, y - height / 2, x + width / 2, y + height / 2];
+}
+
+/** Grows an extent on each side by a percentage of its size, and by at least minMetres on the ground. */
+export function addExtentMargin(extent, projection, percent, minMetres = 2) {
+  if (!extent || !projection || !(percent > 0)) return extent;
+  const minimum = metresToUnits(projection, getCenter(extent), minMetres);
+  const dx = Math.max(getWidth(extent) * percent / 100, minimum);
+  const dy = Math.max(getHeight(extent) * percent / 100, minimum);
+  return [extent[0] - dx, extent[1] - dy, extent[2] + dx, extent[3] + dy];
 }

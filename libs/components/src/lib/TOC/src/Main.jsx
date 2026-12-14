@@ -7,6 +7,7 @@ import * as i18n from '../../utils/i18n';
 
 import { MainMenuButton } from '../../components';
 import { foldDiacritics } from '../../utils/common';
+import { addExtentMargin } from '../../utils/mapTools';
 import Tree from './TOC/Tree';
 import { traverseTree, findAllParents, findAllChildren, findChildrenToActivate } from './TOC/Model';
 
@@ -215,8 +216,9 @@ class Main extends React.Component {
     // Dispatch zoom to theme action
     if (theme.crs && theme.bbox && transform_extent && map_set_extent && dispatch) {
       try {
-        const target_proj = this.props.config.mainMap.getView().getProjection().getCode();
-        const extent = transform_extent(theme.crs, target_proj, theme.bbox.split(' '));
+        const projection = this.props.config.mainMap.getView().getProjection();
+        const margin = theme.zoom_extent_margin ?? this.props.config.zoom_extent_margin ?? 5;
+        const extent = addExtentMargin(transform_extent(theme.crs, projection.getCode(), theme.bbox.split(' ')), projection, margin);
         const center = [extent[0] + (extent[2] - extent[0])/2, extent[1] + (extent[3] - extent[1])/2]
         dispatch(map_set_extent(center, extent));
       } catch (e) {

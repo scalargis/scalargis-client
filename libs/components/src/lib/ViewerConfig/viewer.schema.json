@@ -436,6 +436,7 @@
         "hidden": { "title": "Escondido", "description": "Com true, a árvore de temas não mostra o nó.", "type": "boolean" },
         "exclusive": { "title": "Exclusivo", "description": "Com true, só um filho do grupo fica visível.", "type": "boolean" },
         "show_zoom_extent": { "title": "Zoom à extensão", "description": "Com true, o nó mostra o botão de zoom à extensão.", "type": "boolean" },
+        "zoom_extent_margin": { "title": "Margem do enquadramento", "description": "Margem em cada lado ao enquadrar a extensão do tema, em percentagem. Sem valor, usa a da árvore de temas.", "type": "number", "minimum": 0 },
         "show_details": { "title": "Mostrar detalhes", "description": "Com true, o nó mostra os detalhes na árvore.", "type": "boolean" },
         "details_opened": { "title": "Detalhes abertos", "description": "Com true, os detalhes começam abertos.", "type": "boolean" },
         "toc_style": { "title": "Estilo na árvore", "description": "Estilo do nó na árvore de temas.", "type": "string" },

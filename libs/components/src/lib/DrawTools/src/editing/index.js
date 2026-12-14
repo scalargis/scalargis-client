@@ -1,4 +1,4 @@
-export { groundToCoordinates, metresPerUnit, metresToUnits, unitsToMetres } from './metres';
+export { groundToCoordinates, metresPerUnit, metresToUnits, unitsToMetres } from '../../../utils/metres';
 export { createTransform } from './transform';
 export { duplicateFeatures } from './duplicate';
 export { createSizedShape, rectangleRing } from './sizedShape';

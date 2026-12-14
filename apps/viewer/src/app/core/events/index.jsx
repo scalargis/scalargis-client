@@ -2,7 +2,7 @@ import { confirm } from '@scalargis/ui';
 import { v4 as uuid } from 'uuid';
 
 import defaults from '../components/Layers/defaults';
-import { DocumentList } from '@scalargis/components';
+import { DocumentList, addExtentMargin } from '@scalargis/components';
 
 
 export const VIEWER_ADD_THEME = 'Viewer/AddTheme';
@@ -72,8 +72,8 @@ export const viewer_add_theme = ({data, mainMap, getViewer, core, dispatch, t}) 
             // Dispatch zoom to theme action
             if (theme.crs && theme.bbox && transform_extent && map_set_extent && dispatch) {
                 try {
-                const target_proj = mainMap.getView().getProjection().getCode();
-                const extent = transform_extent(theme.crs, target_proj, theme.bbox.split(' '));
+                const projection = mainMap.getView().getProjection();
+                const extent = addExtentMargin(transform_extent(theme.crs, projection.getCode(), theme.bbox.split(' ')), projection, theme.zoom_extent_margin ?? 5);
                 const center = [extent[0] + (extent[2] - extent[0])/2, extent[1] + (extent[3] - extent[1])/2]
                 dispatch(map_set_extent(center, extent));
                 } catch (e) {

@@ -5,6 +5,13 @@
   "type": "object",
   "additionalProperties": true,
   "properties": {
+    "zoom_extent_margin": {
+      "title": "Margem do enquadramento",
+      "description": "Margem em cada lado ao enquadrar a extensão do tema, em percentagem, com um mínimo de 2 metros. Com 0, não há margem. zoom_extent_margin da camada tem prioridade.",
+      "type": "number",
+      "minimum": 0,
+      "default": 5
+    },
     "header": {
       "title": "Cabeçalho",
       "description": "Título do painel, em texto ou por idioma. Sem valor, usa o título do componente.",

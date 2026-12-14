@@ -1,6 +1,6 @@
 import OlFeature from 'ol/Feature';
 import OlPolygon from 'ol/geom/Polygon';
-import { groundToCoordinates } from './metres';
+import { groundToCoordinates } from '../../../utils/metres';
 
 /** Creates rows x cols square cells of a size in metres around the centre, rotated clockwise by degrees. One Polygon per cell. Calls `onChange(features)`. */
 export function createGrid({ map, centre, rows, cols, cellSize, rotation = 0, onChange }) {

@@ -9,7 +9,8 @@
       "deactivate_children": true,
       "open_children": true,
       "draggable": false,
-      "open_legend_image": true
+      "open_legend_image": true,
+      "zoom_extent_margin": 5
   },
   "children": [
       "searchlayerstoc",

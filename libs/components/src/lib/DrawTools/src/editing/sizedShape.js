@@ -1,6 +1,6 @@
 import OlFeature from 'ol/Feature';
 import OlPolygon from 'ol/geom/Polygon';
-import { groundToCoordinates } from './metres';
+import { groundToCoordinates } from '../../../utils/metres';
 
 /** Returns a closed ring in view units: a rectangle of ground metres around the centre, rotated clockwise by degrees. */
 export function rectangleRing(projection, centre, widthMetres, heightMetres, rotationDegrees = 0) {
