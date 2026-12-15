@@ -499,6 +499,10 @@ export function BottomSheet({
           display: hidden ? 'none' : undefined,
           bottom: Math.max(offsetBottom, viewport.inset),
           height: `${Math.round(current.px)}px`,
+          boxShadow:
+            viewport.inset > 0
+              ? `0 ${Math.round(Math.min(viewport.inset, current.px))}px 0 var(--mantine-color-body)`
+              : undefined,
           maxWidth: 'none',
           zIndex,
         }}
