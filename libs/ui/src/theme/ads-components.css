@@ -561,9 +561,10 @@
 
 .ads-mappanel-sheet [data-sheet-drag] {
   position: sticky;
-  top: calc(-1 * var(--mantine-spacing-sm));
+  top: 0;
   z-index: 1;
   background: var(--mantine-color-body);
+  box-shadow: 0 calc(-1 * var(--mantine-spacing-sm)) 0 var(--mantine-color-body);
   touch-action: none;
   cursor: grab;
   user-select: none;
@@ -634,4 +635,15 @@
 /* ─── DataGrid phone cards ─────────────────────────────────────────── */
 .ads-datagrid-card + .ads-datagrid-card {
   border-top: 1px solid var(--mantine-color-neutral-2);
+}
+
+/* ─── iOS field zoom ───────────────────────────────────────────────── */
+@supports (-webkit-touch-callout: none) {
+  @media (pointer: coarse) {
+    input:not([type='checkbox'], [type='radio'], [type='range']),
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
+  }
 }

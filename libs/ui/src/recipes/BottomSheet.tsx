@@ -32,6 +32,7 @@ const FLICK_SPEED = 0.5;
 const SAMPLE_MS = 100;
 const DRAG_SELECTOR = '[data-sheet-drag]';
 const FIELD_SELECTOR = 'input, textarea, select';
+const FIELD_GAP = 8;
 
 interface SheetMemory {
   stop: SheetStop;
@@ -45,15 +46,20 @@ interface StopPx {
   px: number;
 }
 
-/** Reads the visible height and the keyboard inset from the visual viewport. */
+/** Reads the visible height, the layout height, and the keyboard inset, with the page zoom taken out. */
 function readViewport() {
-  const vv = typeof window !== 'undefined' ? window.visualViewport : null;
-  const inner = typeof window !== 'undefined' ? window.innerHeight : 0;
-  if (!vv) return { visible: inner, layout: inner, inset: 0 };
+  if (typeof window === 'undefined') return { visible: 0, layout: 0, inset: 0 };
+  const vv = window.visualViewport;
+  const layout = Math.max(
+    window.innerHeight,
+    document.documentElement.clientHeight,
+  );
+  if (!vv) return { visible: layout, layout, inset: 0 };
+  const visible = Math.min(layout, Math.round(vv.height * vv.scale));
   return {
-    visible: vv.height,
-    layout: inner,
-    inset: Math.max(0, Math.round(inner - vv.height - vv.offsetTop)),
+    visible,
+    layout,
+    inset: Math.max(0, Math.round(layout - visible - vv.offsetTop)),
   };
 }
 
@@ -154,11 +160,10 @@ export function BottomSheet({
   const dragging = useRef(false);
   const fitPending = useRef(true);
   const lastContentH = useRef(0);
-  const pendingField = useRef<HTMLElement | null>(null);
 
   const stops = buildStops(
     viewport.visible,
-    offsetBottom,
+    Math.max(0, offsetBottom - viewport.inset),
     peekPx,
     viewport.layout <= SHORT_SCREEN,
   );
@@ -315,17 +320,38 @@ export function BottomSheet({
     return () => ro.disconnect();
   }, [autoGrow, hidden, sheetNode]);
 
-  useEffect(() => {
-    const field = pendingField.current;
-    if (!field) return;
-    pendingField.current = null;
-    if (document.activeElement === field)
-      field.scrollIntoView({ block: 'nearest' });
-  }, [viewport.inset]);
+  const revealField = useCallback(() => {
+    const body = bodyRef.current;
+    const field = document.activeElement;
+    if (!body || !field?.matches('input, textarea') || !body.contains(field))
+      return;
+    if (field.closest(DRAG_SELECTOR)) return;
+    const box = body.getBoundingClientRect();
+    let top = box.top;
+    body.querySelectorAll<HTMLElement>(DRAG_SELECTOR).forEach((el) => {
+      const area = el.getBoundingClientRect();
+      if (area.top < box.top + area.height) top = Math.max(top, area.bottom);
+    });
+    const rect = field.getBoundingClientRect();
+    if (rect.top < top + FIELD_GAP) body.scrollTop += rect.top - top - FIELD_GAP;
+    else if (rect.bottom > box.bottom - FIELD_GAP)
+      body.scrollTop += Math.min(
+        rect.bottom - box.bottom + FIELD_GAP,
+        rect.top - top - FIELD_GAP,
+      );
+  }, []);
 
-  const onFocusIn = (e: React.FocusEvent<HTMLDivElement>) => {
-    const target = e.target as HTMLElement;
-    if (target.matches('input, textarea')) pendingField.current = target;
+  useEffect(() => {
+    revealField();
+  }, [viewport.inset, viewport.visible, revealField]);
+
+  const onFocusIn = () => {
+    requestAnimationFrame(revealField);
+  };
+
+  const onHeightEnd = (e: React.TransitionEvent<HTMLDivElement>) => {
+    if (e.target === sheetRef.current && e.propertyName === 'height')
+      revealField();
   };
 
   const step = useCallback(() => {
@@ -468,9 +494,10 @@ export function BottomSheet({
         aria-hidden={hidden || undefined}
         onPointerDown={onPointerDown}
         onFocus={onFocusIn}
+        onTransitionEnd={onHeightEnd}
         style={{
           display: hidden ? 'none' : undefined,
-          bottom: offsetBottom + viewport.inset,
+          bottom: Math.max(offsetBottom, viewport.inset),
           height: `${Math.round(current.px)}px`,
           maxWidth: 'none',
           zIndex,
