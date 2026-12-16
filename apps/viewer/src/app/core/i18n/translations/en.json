@@ -400,6 +400,7 @@
   "groups": "Groups",
   "selectGroups": "Select groups",
   "tables": "Tables",
+  "table": "Table",
 
   "copyGeometry": "Copy geometry",
   "copyGeometryConfirmation": "Do you want to copy the selected geometry?",

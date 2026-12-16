@@ -400,6 +400,7 @@
   "groups": "Grupos",
   "selectGroups": "Selecionar grupos",
   "tables": "Tabelas",
+  "table": "Tabela",
 
   "copyGeometry": "Copiar geometria",
   "copyGeometryConfirmation": "Deseja copiar a geometria selecionada?",

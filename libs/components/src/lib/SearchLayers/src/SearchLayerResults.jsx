@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { ActionIcon, Button, Text } from '@mantine/core';
-import { DataGrid, IconSearch } from '@scalargis/ui';
+import { ActionIcon, Button, Group, Text } from '@mantine/core';
+import { DataGrid, Dialog, IconSearch, IconTable } from '@scalargis/ui';
 import OlFormatGeoJSON from 'ol/format/GeoJSON';
 import OlFeature from 'ol/Feature';
 import {getCenter as olGetCenter} from 'ol/extent';
@@ -22,6 +22,8 @@ export default function SearchLayerResults(props) {
   const [totalRecords, setTotalRecords] = useState(null);
   const [sortField, setSortField] = useState(null);
   const [sortOrder, setSortOrder] = useState(null);
+  const [tableOpen, setTableOpen] = useState(false);
+  const [tableBusy, setTableBusy] = useState(false);
 
   useEffect(() => {
     if (!results && !results.features && !results.features.length > 0) {
@@ -77,11 +79,12 @@ export default function SearchLayerResults(props) {
     }
   }
 
-  const zoomActionTemplate = (rowData) => {
+  const zoomActionTemplate = (rowData, afterZoom) => {
     return (
         <ActionIcon variant="subtle" radius="xl" size="md"
           title="Zoom" aria-label="Zoom"
           onClick={() => {
+            if (afterZoom) afterZoom();
             layer.current.getSource().clear();
             if (rowData.geometry == null) {
               getFeatureById({cfg: searchConfig, featureId: rowData['id_'], core, viewer, auth}).then(d => {
@@ -264,47 +267,87 @@ export default function SearchLayerResults(props) {
     });
   }
 
-  const gridColumns = [
-    ...((columns && columns.length > 0) ? [{ accessor: '__zoom__', title: '', width: 40, render: zoomActionTemplate }] : []),
+  const buildGridColumns = (afterZoom) => [
+    ...((columns && columns.length > 0) ? [{ accessor: '__zoom__', title: '', width: 40, render: (rowData) => zoomActionTemplate(rowData, afterZoom) }] : []),
     ...buildColumns(searchConfig, columns)
   ];
 
-  const hasSortableColumns = gridColumns.some(c => c.sortable);
+  const renderGrid = ({ search, afterZoom, fetching }) => {
+    const gridColumns = buildGridColumns(afterZoom);
+    const hasSortableColumns = gridColumns.some(c => c.sortable);
 
-  // Server-driven paging/sorting: mantine-datatable pages are 1-based where
-  // Prime's first was a 0-based row offset.
-  const paginationProps = showPagination() ? {
-    totalRecords,
-    page: Math.floor(results.startIndex / results.maxFeatures) + 1,
-    onPageChange: (p) => doSearch((p - 1) * results.maxFeatures, results.maxFeatures, results.filter, results.sort),
-    recordsPerPage: results.maxFeatures,
-    recordsPerPageOptions: [10, 20, 50],
-    onRecordsPerPageChange: (size) => doSearch(0, size, results.filter, results.sort),
-    recordsPerPageLabel: 'Registos',
-    paginationText: ({ from, to, totalRecords: total }) => `${from} - ${to} de ${total}`,
-  } : {};
+    const paginationProps = showPagination() ? {
+      totalRecords,
+      page: Math.floor(results.startIndex / results.maxFeatures) + 1,
+      onPageChange: (p) => search((p - 1) * results.maxFeatures, results.maxFeatures, results.filter, results.sort),
+      recordsPerPage: results.maxFeatures,
+      recordsPerPageOptions: [10, 20, 50],
+      onRecordsPerPageChange: (size) => search(0, size, results.filter, results.sort),
+      recordsPerPageLabel: 'Registos',
+      paginationText: ({ from, to, totalRecords: total }) => `${from} - ${to} de ${total}`,
+    } : {};
 
-  const sortProps = hasSortableColumns ? {
-    sortStatus: { columnAccessor: sortField || '', direction: sortOrder === -1 ? 'desc' : 'asc' },
-    onSortStatusChange: (status) => {
-      const new_sort = {};
-      new_sort[status.columnAccessor] = status.direction === 'asc' ? 'ASC' : 'DESC';
-      doSearch(0, results.maxFeatures, results.filter, new_sort);
-    },
-  } : {};
+    const sortProps = hasSortableColumns ? {
+      sortStatus: { columnAccessor: sortField || '', direction: sortOrder === -1 ? 'desc' : 'asc' },
+      onSortStatusChange: (status) => {
+        const new_sort = {};
+        new_sort[status.columnAccessor] = status.direction === 'asc' ? 'ASC' : 'DESC';
+        search(0, results.maxFeatures, results.filter, new_sort);
+      },
+    } : {};
 
-  return (
-    <div className="mt-4 search-layers-results">
+    return (
       <DataGrid
         idAccessor="id_"
         records={data}
         columns={gridColumns}
+        fetching={fetching}
         {...paginationProps}
         {...sortProps}
       />
+    );
+  }
+
+  const searchFromDialog = (...args) => {
+    setTableBusy(true);
+    return Promise.resolve(doSearch(...args)).finally(() => setTableBusy(false));
+  }
+
+  const closeTable = () => setTableOpen(false);
+  const tableLabel = i18n.translateValue("table", "Tabela");
+  const dialogTitle = searchConfig?.title ? i18n.translateValue(searchConfig.title, searchConfig.title) : tableLabel;
+
+  return (
+    <div className="mt-4 search-layers-results">
+      <Group justify="flex-end" mb="xs">
+        <Button type="button" size="xs" variant="default" leftSection={<IconTable />} onClick={() => setTableOpen(true)}>
+          {tableLabel}
+        </Button>
+      </Group>
+      {renderGrid({ search: doSearch, fetching: false })}
       { searchConfig.pagination === false && totalRecords != null &&
         <Text size="sm" ta="center" mt="xs" c="dimmed">{totalRecords} registos</Text>
       }
+      <Dialog
+        opened={tableOpen}
+        onClose={closeTable}
+        title={dialogTitle}
+        size="60vw"
+        maximizable
+        footer={(
+          <Group justify="flex-end">
+            <Button type="button" onClick={closeTable}>{i18n.translateValue("close", "Fechar")}</Button>
+          </Group>
+        )}>
+        <div className="search-layers">
+          <div className="search-layers-results">
+            {renderGrid({ search: searchFromDialog, afterZoom: closeTable, fetching: tableBusy })}
+            { searchConfig.pagination === false && totalRecords != null &&
+              <Text size="sm" ta="center" mt="xs" c="dimmed">{totalRecords} registos</Text>
+            }
+          </div>
+        </div>
+      </Dialog>
     </div>
   )
 

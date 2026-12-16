@@ -47,7 +47,7 @@ export default function SearchLayerForm(props) {
 
     props.setBlockedPanel(true);
 
-    getFeatures({core, cfg, schema, startIndex: start, maxFeatures: numRecords, filter, sort, viewer, auth}).then(data=> {
+    return getFeatures({core, cfg, schema, startIndex: start, maxFeatures: numRecords, filter, sort, viewer, auth}).then(data=> {
       const new_results = {...results};
       new_results[id] ={
         filter: filter || {},
