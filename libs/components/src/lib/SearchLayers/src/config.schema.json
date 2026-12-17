@@ -119,6 +119,11 @@
             "description": "Texto ao passar o rato sobre o cartão.",
             "type": "string"
           },
+          "layer_id": {
+            "title": "Camada do mapa",
+            "description": "Id da camada WMS do visualizador que mostra só os resultados da pesquisa. A camada tem de mostrar o mesmo tipo de elemento. No datatable de uma camada, é a própria camada.",
+            "type": "string"
+          },
           "source_url": {
             "title": "Endereço do WFS",
             "description": "URL do serviço WFS.",

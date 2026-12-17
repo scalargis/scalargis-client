@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { FigTreeEvaluator } from 'fig-tree-evaluator';
 import { Alert, Button, Group } from '@mantine/core';
 import { notify, IconChevronLeft, IconInfoCircle } from '@scalargis/ui';
@@ -11,7 +11,8 @@ import {
   JsonFormValidationMode
 } from '../../components';
 
-import { getFeatures } from './service';
+import { getFeatures, getSearchConditions } from './service';
+import { conditionsToCql, setMapFilter } from './mapFilter';
 import SearchLayerResults from './SearchLayerResults';
 
 
@@ -32,6 +33,17 @@ export default function SearchLayerForm(props) {
   const [formErrors, setFormErrors] = useState({});
   const [results, setResults] = useState({});
 
+  const lastSearch = useRef(0);
+  const pending = useRef(false);
+
+  const filterMap = (cql) => setMapFilter(mainMap, searchConfig, lastSearch, cql);
+
+  useEffect(() => () => {
+    lastSearch.current += 1;
+    if (pending.current) props.setBlockedPanel(false);
+    setMapFilter(mainMap, searchConfig, lastSearch, null);
+  }, [mainMap, searchConfig]);
+
   const validationMode = JsonFormValidationMode[searchConfig?.validationMode];
 
   const doSearch = (startIndex=0, maxFeatures, filter, sort) => {
@@ -45,9 +57,12 @@ export default function SearchLayerForm(props) {
 
     const cfg = {geometry_field, ...searchConfig};
 
+    const search = ++lastSearch.current;
+    pending.current = true;
     props.setBlockedPanel(true);
 
     return getFeatures({core, cfg, schema, startIndex: start, maxFeatures: numRecords, filter, sort, viewer, auth}).then(data=> {
+      if (search !== lastSearch.current) return;
       const new_results = {...results};
       new_results[id] ={
         filter: filter || {},
@@ -59,10 +74,16 @@ export default function SearchLayerForm(props) {
       };
       if (layer && layer.current) layer.current.getSource().clear();
       setResults(new_results);
+      filterMap(conditionsToCql(getSearchConditions(filter, schema)));
     }).catch(error => {
+      if (search !== lastSearch.current) return;
       console.log(error);
       notify.error('Ocorreu um erro', 'Não foi possível realizar a pesquisa');
-    }).finally(()=> props.setBlockedPanel(false));
+    }).finally(()=> {
+      if (search !== lastSearch.current) return;
+      pending.current = false;
+      props.setBlockedPanel(false);
+    });
   }
 
   return (
@@ -116,6 +137,11 @@ export default function SearchLayerForm(props) {
               setResults(_results);
 
               if (layer && layer.current) layer.current.getSource().clear();
+
+              lastSearch.current += 1;
+              if (pending.current) props.setBlockedPanel(false);
+              pending.current = false;
+              filterMap(null);
             }}>
             {i18n.translateValue("clear", "Limpar")}
           </Button>

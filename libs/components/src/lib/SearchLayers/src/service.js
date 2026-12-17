@@ -69,6 +69,15 @@ export const getDescribeFeatureType = async (options) => {
   };
 };
 
+/** Gives the conditions of a search, shared by the WFS request and the map filter. */
+export const getSearchConditions = (filter, schema) => {
+  return Object.entries(filter || {}).filter(([, value]) => value).map(([field, value]) => {
+    const type = schema?.properties?.[field]?.type;
+    if (type === 'integer' || type === 'number') return { field, operator: 'equal', value };
+    return { field, operator: 'contains', value: `*${value}*` };
+  });
+};
+
 export const getFeatures = async (options) => {
 
   const {core, cfg, schema, startIndex, maxFeatures, filter, sort, viewer, auth} = options;
@@ -146,30 +155,11 @@ export const getFeatures = async (options) => {
     requestOptions['propertyNames'] = fields;
   }
 
-  if (filter && Object.keys(filter).length > 0) {
-    const conditions =[];
-    Object.entries(filter).forEach(([key, value]) => {
-      if (value) {
-        if (schema && schema.properties && schema.properties[key]) {
-          if (schema.properties[key].type === 'integer') {
-            conditions.push(equalToFilter(key, value));
-          } else if (schema.properties[key].type === 'number') {
-            conditions.push(equalToFilter(key, value));
-          } else {
-            // Wrap in wildcards so a bare term is a case-insensitive "contains"
-            // (matchCase already false). NOTE: this module is shared by the
-            // deploys' own search panels — the change widens their semantics
-            // too. singleChar '.' / escapeChar '!' already read a dotted value
-            // as a pattern; wrapping only broadens.
-            conditions.push(likeFilter(key, `*${value}*`, '*', '.','!', false));
-          }
-        } else {
-          // Same wildcard "contains" as above, for fields with no schema type.
-          conditions.push(likeFilter(key, `*${value}*`, '*', '.','!', false));
-        }
-      }
-    });
+  const conditions = getSearchConditions(filter, schema).map(({ field, operator, value }) => (
+    operator === 'equal' ? equalToFilter(field, value) : likeFilter(field, value, '*', '.', '!', false)
+  ));
 
+  if (conditions.length) {
     let wfsFilter = null;
     if (conditions.length === 1) {
       wfsFilter = conditions[0];

@@ -77,6 +77,7 @@ export default function Main(props) {
       }).map(l => {
         return {
           id: l.id,
+          layer_id: l.id,
           title: l.title,
           description: l.description,
           ...l.datatable
@@ -110,6 +111,7 @@ export default function Main(props) {
       const new_layers = component_store_state[record.id].layers.map(l=>{
         return {
           id: l.id,
+          layer_id: l.id,
           is_standalone: true,
           title: l.title,
           description: l.description,
