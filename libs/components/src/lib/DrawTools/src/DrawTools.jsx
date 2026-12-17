@@ -1446,8 +1446,8 @@ function DrawTools({ record, viewer, actions, dispatch, mainMap, utils }) {
               accessor: 'properties.name',
               title: i18next.t("drawingName", "Nome"),
               render: row => row.properties.name
-                ? <Text size="sm" lineClamp={2} title={row.properties.name} miw={96} style={{ overflowWrap: 'break-word' }}>{row.properties.name}</Text>
-                : <Text size="sm" miw={96}>{i18next.t(typeLabels[row.properties.type], row.properties.type)}</Text>,
+                ? <Text size="sm" lineClamp={2} title={row.properties.name} miw={64} style={{ overflowWrap: 'break-word' }}>{row.properties.name}</Text>
+                : <Text size="sm" miw={64}>{i18next.t(typeLabels[row.properties.type], row.properties.type)}</Text>,
             },
             {
               accessor: 'actions',
@@ -1458,7 +1458,7 @@ function DrawTools({ record, viewer, actions, dispatch, mainMap, utils }) {
                   <MapToolButton
                     variant="subtle"
                     radius="xl"
-                    size="md"
+                    size="sm"
                     icon={<IconSearch />}
                     title={i18next.t("locate", "Localizar")}
                     onClick={() => zoom(row)}
@@ -1467,7 +1467,7 @@ function DrawTools({ record, viewer, actions, dispatch, mainMap, utils }) {
                     variant="subtle"
                     color="danger"
                     radius="xl"
-                    size="md"
+                    size="sm"
                     icon={<IconTrash />}
                     title={i18next.t("delete", "Eliminar")}
                     onClick={() => deleteItem(row)}
@@ -1478,7 +1478,7 @@ function DrawTools({ record, viewer, actions, dispatch, mainMap, utils }) {
                         type="button"
                         variant="subtle"
                         radius="xl"
-                        size="md"
+                        size="sm"
                         title={i18next.t("drawingOrder", "Ordem de desenho")}
                         aria-label={i18next.t("drawingOrder", "Ordem de desenho")}
                       >
