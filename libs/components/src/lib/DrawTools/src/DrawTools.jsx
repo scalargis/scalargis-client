@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import i18next from "i18next";
-import { ActionIcon, Badge, Button, ColorSwatch, Divider, Group, Menu, NumberInput, Paper, Popover, SegmentedControl, Select, SimpleGrid, Stack, Switch, Text, TextInput } from '@mantine/core';
+import { ActionIcon, Badge, Button, ColorSwatch, Divider, Group, Menu, NumberInput, Paper, Popover, SegmentedControl, Select, SimpleGrid, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core';
 import { DataGrid, notify, IconReplay, IconRefresh, IconTrash, IconDownload, IconSave, IconSearch, IconCopy, IconEllipsisV, IconArrowUp, IconArrowDown } from '@scalargis/ui';
 import { MapToolButton } from '../../components';
 import { createBoxSelect, createGrid, createSizedShape, createSnap, createTransform, duplicateFeatures, HelpBox } from './editing';
@@ -226,6 +226,16 @@ const DOUBLE_CLICK_GUARD_MS = 350;
 const DRAW_FLAGS = { draw_geom: false, draw_symbol: false, draw_text: false };
 
 const DRAW_GEOMETRY = { line: 'LineString', polygon: 'Polygon' };
+
+const TEXT_BYTE_LIMIT = 254;
+
+/** The longest start of a text that fits in a Shapefile text field. */
+const clipText = (value) => {
+  const encoder = new TextEncoder();
+  let text = value.slice(0, TEXT_BYTE_LIMIT);
+  while (encoder.encode(text).length > TEXT_BYTE_LIMIT) text = Array.from(text).slice(0, -1).join('');
+  return text;
+};
 
 /** The draw flags of a drawing made with a draw tool. */
 const toolFlags = (tool) => ({
@@ -803,6 +813,18 @@ function DrawTools({ record, viewer, actions, dispatch, mainMap, utils }) {
     patch({ editing: null });
   };
 
+  const changeText = (field, value) => {
+    const id = panelRef.current.editing && panelRef.current.editing.ids[0];
+    const source = getSource();
+    const feature = id && source ? source.getFeatureById(id) : null;
+    if (!feature) return;
+    const text = clipText(value);
+    if (text) feature.set(field, text);
+    else feature.unset(field);
+    const [geojson] = serializeFeatures([feature]);
+    history.commit(currentDrawings().map(d => d.id === id ? geojson : d), `${field}:${id}`);
+  };
+
   const removeFeature = () => {
     const { editing } = panelRef.current;
     if (editing) {
@@ -1060,6 +1082,7 @@ function DrawTools({ record, viewer, actions, dispatch, mainMap, utils }) {
   const pageRecords = drawings.slice().reverse().slice(pageStart, pageStart + pageSize);
   const topId = drawings.length ? drawings[drawings.length - 1].id : null;
   const bottomId = drawings.length ? drawings[0].id : null;
+  const editedDrawing = editing && editing.ids.length === 1 ? drawings.find(d => d.id === editing.ids[0]) : null;
 
   const numberField = (name, label, props) => (
     <NumberInput
@@ -1327,6 +1350,25 @@ function DrawTools({ record, viewer, actions, dispatch, mainMap, utils }) {
               ? i18next.t("drawingSelectedCount", "{count} desenhos selecionados").replace('{count}', editing.ids.length)
               : `${i18next.t("drawingEditing", "A editar")} ${i18next.t(typeLabels[editing.type], editing.type).toLocaleLowerCase()}`}
           </Text>
+          {editedDrawing ? (
+            <Stack gap="xs" mb="sm">
+              <TextInput
+                size="sm"
+                label={i18next.t("drawingName", "Nome")}
+                value={editedDrawing.properties.name || ''}
+                onChange={e => changeText('name', e.target.value)}
+              />
+              <Textarea
+                size="sm"
+                label={i18next.t("drawingDescription", "Descrição")}
+                autosize
+                minRows={2}
+                maxRows={6}
+                value={editedDrawing.properties.description || ''}
+                onChange={e => changeText('description', e.target.value)}
+              />
+            </Stack>
+          ) : null}
           <Group gap="xs">
             <Button
               type="button"
@@ -1401,10 +1443,11 @@ function DrawTools({ record, viewer, actions, dispatch, mainMap, utils }) {
               render: row => drawingNum(row) || '',
             },
             {
-              accessor: 'properties.type',
-              title: i18next.t("type", "Tipo"),
-              noWrap: true,
-              render: row => i18next.t(typeLabels[row.properties.type], row.properties.type),
+              accessor: 'properties.name',
+              title: i18next.t("drawingName", "Nome"),
+              render: row => row.properties.name
+                ? <Text size="sm" lineClamp={2} title={row.properties.name} style={{ wordBreak: 'break-word' }}>{row.properties.name}</Text>
+                : i18next.t(typeLabels[row.properties.type], row.properties.type),
             },
             {
               accessor: 'actions',

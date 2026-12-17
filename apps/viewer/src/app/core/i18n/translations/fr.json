@@ -87,6 +87,8 @@
   "drawingInsertTextMsg": "Entrez le texte...",
   "drawingSampleText": "Exemple de texte",
   "drawingTransform": "Déplacer, pivoter et redimensionner",
+  "drawingName": "Nom",
+  "drawingDescription": "Description",
   "drawingDuplicate": "Dupliquer",
   "drawingHelpShow": "Afficher l'aide",
   "drawingSectionDraw": "Dessiner",

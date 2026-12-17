@@ -9,20 +9,24 @@ import * as utils from '../../utils';
 
 const STATE_KEYS = ['draw_geom', 'draw_symbol', 'draw_text', 'fill', 'stroke', 'size', 'symbol_type', 'text_style', 'text_size', 'text_font', 'text_value', 'line_style'];
 
+const TEXT_KEYS = ['name', 'description'];
+
 const normalizeState = (state) => JSON.stringify(STATE_KEYS.map(k => {
   const v = state ? state[k] : undefined;
   if (v && typeof v === 'object') return ['r', 'g', 'b', 'a'].map(c => String(v[c]));
   return v === undefined || v === null ? '' : String(v);
 }));
 
-/** True when the feature has the geometry and the state of the drawing. */
+/** True when the feature has the geometry, the state, and the texts of the drawing. */
 const featureMatchesDrawing = (feature, drawing, crs, writer) => {
   const geometry = feature.getGeometry();
   if (!geometry || !drawing.geometry) return false;
   const written = writer.writeGeometryObject(geometry, { dataProjection: crs, featureProjection: crs, decimals: 6 });
   if (written.type !== drawing.geometry.type) return false;
   if (JSON.stringify(written.coordinates) !== JSON.stringify(drawing.geometry.coordinates)) return false;
-  return normalizeState(feature.get('state')) === normalizeState(drawing.properties && drawing.properties.state);
+  const properties = drawing.properties || {};
+  if (TEXT_KEYS.some(k => (feature.get(k) || '') !== (properties[k] || ''))) return false;
+  return normalizeState(feature.get('state')) === normalizeState(properties.state);
 };
 
 /** Sorts features by drawing index, first = bottom. A feature with no index draws under the drawings. */
