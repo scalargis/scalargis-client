@@ -1446,15 +1446,15 @@ function DrawTools({ record, viewer, actions, dispatch, mainMap, utils }) {
               accessor: 'properties.name',
               title: i18next.t("drawingName", "Nome"),
               render: row => row.properties.name
-                ? <Text size="sm" lineClamp={2} title={row.properties.name} style={{ wordBreak: 'break-word' }}>{row.properties.name}</Text>
-                : i18next.t(typeLabels[row.properties.type], row.properties.type),
+                ? <Text size="sm" lineClamp={2} title={row.properties.name} miw={96} style={{ overflowWrap: 'break-word' }}>{row.properties.name}</Text>
+                : <Text size="sm" miw={96}>{i18next.t(typeLabels[row.properties.type], row.properties.type)}</Text>,
             },
             {
               accessor: 'actions',
               title: '',
               textAlign: 'right',
               render: row => (
-                <Group gap={4} justify="flex-end" wrap="nowrap">
+                <Group gap={0} justify="flex-end" wrap="nowrap">
                   <MapToolButton
                     variant="subtle"
                     radius="xl"
