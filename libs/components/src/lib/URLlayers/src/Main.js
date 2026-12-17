@@ -33,7 +33,7 @@ const addLayer = (data, dispatch, actions, viewer) => {
         get_map_format: data.format || "image/png",
         get_feature_info_format: theme.info_format ||"application/json",
         wms_style: theme?.styles || "",
-        legend_url: data.legend_url || `${theme.url}?service=WMS&version=1.3.0&request=GetLegendGraphic&format=${theme.format || "image/png"}&layer=${theme.layers}&styles=${theme.styles || ""}`,
+        legend_url: data.legend_url || `${theme.url}?service=WMS&version=1.3.0&request=GetLegendGraphic&format=${theme.format || "image/png"}&layer=${theme.layers}${theme.styles ? '&STYLE=' + encodeURIComponent(theme.styles) : ''}`,
       }
     } else {
       return;

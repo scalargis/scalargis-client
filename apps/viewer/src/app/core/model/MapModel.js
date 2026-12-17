@@ -1034,13 +1034,32 @@ export const isThemeOnScale = (olmap, theme) => {
 }
 
 export const getThemeLegendUrl = (theme) => {
-  let url = theme.legend_url;
-  const style = theme.wms_style;
-  if (style) {
-    if (/style=/i.test(url)) url = url.replace(/style=(.*)&?/i, 'style=' + style + '&');
-    else url += '&style=' + style;
+  const url = theme.legend_url;
+  if (theme.type !== 'WMS' || !url) return url;
+
+  const match = url.match(/^([^?#]*)\?([^#]+)(#.*)?$/);
+  if (!match) return url;
+  const [, path, query, fragment = ''] = match;
+
+  const params = new URLSearchParams(query);
+  const getParam = name => [...params].find(([key]) => key.toLowerCase() === name)?.[1];
+  if (getParam('request')?.toLowerCase() !== 'getlegendgraphic') return url;
+
+  let style = theme.wms_style || theme.styles || '';
+  if (typeof style === 'string' && style.includes(',')) {
+    const layers = (theme.layers || theme.wms_layers || '').split(',');
+    const layer = getParam('layer');
+    let index = layers.indexOf(layer);
+    if (index < 0 && layer && !layer.includes(':')) {
+      index = layers.findIndex(name => name.endsWith(':' + layer));
+    }
+    if (index >= 0) style = style.split(',')[index] || '';
   }
-  return url;
+  const keys = [...params.keys()].filter(key => /^(style|styles)$/i.test(key));
+  if (!keys.length && !style) return url;
+  keys.forEach(key => params.delete(key));
+  if (style) params.set('STYLE', style);
+  return `${path}?${params}${fragment}`;
 }
 
 export const getProjectionSrid = (proj) => {

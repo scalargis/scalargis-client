@@ -3,7 +3,7 @@ import Cookies from 'universal-cookie';
 import { i18n as i18nUtils } from "@scalargis/components";
 import { loadTranslations } from "../i18n";
 import { isUrlAppOrigin, getAppApiUrl, isUrlAppHostname, getAppMapProxyUrl, getCookieAuthName, removeUrlParam } from "../utils";
-import { isThemeOnScale as isThemeOnScaleMapModel, transformExtent } from "../model/MapModel";
+import { getThemeLegendUrl as resolveLegendUrl, isThemeOnScale as isThemeOnScaleMapModel, transformExtent } from "../model/MapModel";
 import { fetchJson, fetchShared } from "../service/fetch";
 
 
@@ -1078,7 +1078,8 @@ export function viewer_set_translation_namespaces(ns) {
 
 export function getThemeLegendUrl(viewer, config, auth) {
 
-  let url = config.legend_url;
+  let url = resolveLegendUrl(config);
+  if (!url) return url;
 
   if (!url.toLowerCase().startsWith('http')) {
     url = window.location.origin + url;
