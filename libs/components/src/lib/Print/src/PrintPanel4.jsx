@@ -4,6 +4,7 @@ import { Alert, Button, Group, Loader } from '@mantine/core';
 import { notify, IconInfoCircle, IconXCircle, IconCheck, IconExternalLink, IconChevronLeft } from '@scalargis/ui';
 
 import { runJob } from '../../utils/jobs';
+import MissingLayers from './MissingLayers';
 import './style.css';
 
 
@@ -177,7 +178,8 @@ export default function PrintPanel4(props) {
             processing: false,
             error: false,
             filename: res.Data.filename,
-            url: res.Data.url
+            url: res.Data.url,
+            missingLayers: res.Data.missing_layers
           });
         }).catch(error => settle(index, {
           ...print,
@@ -259,6 +261,7 @@ export default function PrintPanel4(props) {
                   </div>
                   <div className="col">
                       { print.groupTitle ? print.groupTitle + ' - ' + print.title :  print.title }
+                      <MissingLayers layers={print.missingLayers} mt={4} />
                   </div>
                 </div>
               )
@@ -272,6 +275,7 @@ export default function PrintPanel4(props) {
                   </div>
                   <div className="col-9">
                       { print.groupTitle ? print.groupTitle + ' - ' + print.title :  print.title }
+                      <MissingLayers layers={print.missingLayers} mt={4} />
                   </div>
                   <div className="col">
                     { print.processed ?

@@ -16,6 +16,7 @@ import { extend, createEmpty } from 'ol/extent';
 import { singleClick, platformModifierKeyOnly } from 'ol/events/condition';
 
 import { DrawingToolbar, useMapHint } from '../../components';
+import MissingLayers, { missingLayersText } from './MissingLayers';
 import PrintFormFields from './PrintFormFields';
 import { MAPCONTROL_NAME, DEFAULT_DRAWING_TOOLS, smallestFeature } from './utils';
 
@@ -379,6 +380,9 @@ export default function PrintPanelItem(props) {
 
       const layersAttributions = printableLayers.map(l => l.attributions || null);
       data += '&layersAttributions=' + encodeURIComponent(JSON.stringify(layersAttributions));
+
+      const layersTitles = printableLayers.map(l => l.title || null);
+      data += '&layersTitles=' + encodeURIComponent(JSON.stringify(layersTitles));
     }
 
     const opts = {
@@ -390,14 +394,19 @@ export default function PrintPanelItem(props) {
       .then(res => {
         setIsPrinting(false);
         if (res.Success) {
-          setPrintFile({ filename: res.Data.filename, url: res.Data.url });
+          const missing = missingLayersText(t, res.Data.missing_layers);
+          setPrintFile({ filename: res.Data.filename, url: res.Data.url, missingLayers: res.Data.missing_layers });
           if (!panelVisible()) {
-            notify.success(printItem.title || t("print", "Imprimir"),
-              <Anchor href={res.Data.url} target="_blank" rel="noreferrer">
-                <Group gap={4} wrap="nowrap" component="span">
-                  <IconExternalLink />{t("openPdf", "Abrir PDF")}
-                </Group>
-              </Anchor>, { autoClose: RESULT_TOAST_MS });
+            const show = missing ? notify.warn : notify.success;
+            show(printItem.title || t("print", "Imprimir"),
+              <>
+                {missing && <div>{missing}</div>}
+                <Anchor href={res.Data.url} target="_blank" rel="noreferrer">
+                  <Group gap={4} wrap="nowrap" component="span">
+                    <IconExternalLink />{t("openPdf", "Abrir PDF")}
+                  </Group>
+                </Anchor>
+              </>, { autoClose: RESULT_TOAST_MS });
           }
         } else {
           throw (res.Message || t("errorPrinting", "Ocorreu um erro ao gerar a planta"));
@@ -793,6 +802,8 @@ export default function PrintPanelItem(props) {
         fields={fields}
         handleFieldChange={handleFieldChange}
       />
+
+      {!isPrinting && <MissingLayers layers={printFile?.missingLayers} mt="md" />}
 
       <Group justify="space-between" mt="md">
         <div>

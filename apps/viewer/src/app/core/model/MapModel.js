@@ -1381,6 +1381,7 @@ export const getPrintableVisibleLayers = function (map, scale) {
               }
 
               ldata['attributions'] = getPrintAttribution(layer, pitem);
+              ldata['title'] = pitem.title || layer.get('title');
               
               list.push(ldata);
             }
@@ -1467,6 +1468,7 @@ export const getPrintableVisibleLayers = function (map, scale) {
             }
 
             ldata['attributions'] = getPrintAttribution(layer);
+            ldata['title'] = layer.get('title');
 
             list.push(ldata);
           }
