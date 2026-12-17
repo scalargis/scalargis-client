@@ -98,6 +98,12 @@ function ViewerFormView({ configText, onConfigTextChange, viewerId, active, shar
     onConfigTextChange(text);
   };
 
+  /** Writes the config and loads its map keys into the Mapa form. */
+  const writeMapValues = (next) => {
+    formInput.current = pick(next, MAP_KEYS);
+    writeConfig(next);
+  };
+
   const onMapChange = ({ data }) => {
     const base = latest.current;
     if (!base) return;
@@ -130,7 +136,7 @@ function ViewerFormView({ configText, onConfigTextChange, viewerId, active, shar
           else next[key] = cloneDeep(savedConfig[key]);
         }
         if (isEqual(pick(next, MAP_KEYS), pick(base, MAP_KEYS))) return;
-        writeConfig(next);
+        writeMapValues(next);
       }
     });
   };
@@ -177,7 +183,7 @@ function ViewerFormView({ configText, onConfigTextChange, viewerId, active, shar
       return;
     }
     if (isEqual(base.center, center) && isEqual(base.extent, extent)) return;
-    writeConfig({ ...base, center, extent });
+    writeMapValues({ ...base, center, extent });
   };
 
   const requestView = () => {
