@@ -26,6 +26,7 @@ const FORM_GROUPS = [
       'show_details', 'details_opened', 'toc_style', 'thumbnail']
   },
   { label: 'Legenda', layerOnly: true, keys: ['legend_url', 'legend_type', 'legend_label', 'legend_html'] },
+  { label: 'Metadados', keys: ['metadata'] },
   { label: 'Escalas', keys: ['min_scale', 'max_scale', 'min_resolution', 'max_resolution', 'source_min_scale', 'source_max_scale'] }
 ];
 
@@ -42,6 +43,7 @@ function buildLayerSchema() {
       properties[key] = { type: 'string', title: value.title, description: value.description };
       continue;
     }
+    if (key === 'metadata') properties[key] = { type: 'object', properties: { url: value.properties.url } };
     if (SIMPLE_TYPES.includes(value.type)) properties[key] = value;
   }
   return { type: 'object', properties };
@@ -49,6 +51,17 @@ function buildLayerSchema() {
 
 const LAYER_SCHEMA = buildLayerSchema();
 const LAYER_KEYS = Object.keys(LAYER_SCHEMA.properties);
+
+/** Returns the metadata of a node with a new record URL, which keeps its other keys and those of its shared layer. */
+function withRecordUrl(node, url, library) {
+  if (url === node.metadata?.url) return node.metadata;
+  const shared = node.shared ? (library || []).find((r) => r.code === node.shared)?.layer_json?.metadata : null;
+  const { url: sharedUrl, ...sharedRest } = shared || {};
+  const { url: oldUrl, ...rest } = node.metadata || sharedRest;
+  if (url) return { ...rest, url };
+  if (!Object.keys(rest).length || (shared && JSON.stringify(rest) === JSON.stringify(sharedRest))) return undefined;
+  return rest;
+}
 
 /** Returns the UI schema of the layer form for a node type. */
 function layerUiSchema(isGroup) {
@@ -58,7 +71,7 @@ function layerUiSchema(isGroup) {
     const keys = group.keys.filter((k) => LAYER_KEYS.includes(k));
     keys.forEach((k) => used.add(k));
     if (group.layerOnly && isGroup) continue;
-    if (keys.length) elements.push({ type: 'Group', label: group.label, elements: keys.map(control) });
+    if (keys.length) elements.push({ type: 'Group', label: group.label, elements: keys.map((k) => control(k === 'metadata' ? 'metadata/properties/url' : k)) });
   }
   const rest = LAYER_KEYS.filter((k) => !used.has(k));
   if (rest.length && !isGroup) elements.push({ type: 'Group', label: 'Outros', elements: rest.map(control) });
@@ -218,6 +231,7 @@ function ViewerLayersSection({ config, readonly, dataGeneration, writeConfig, ge
       if (!node) return null;
       const merged = { ...node };
       for (const key of LAYER_KEYS) {
+        if (key === 'metadata') continue;
         if (data?.[key] === undefined) delete merged[key];
         else merged[key] = data[key];
       }
@@ -227,6 +241,9 @@ function ViewerLayersSection({ config, readonly, dataGeneration, writeConfig, ge
       for (const [key, value] of Object.entries(data || {})) {
         if (!LAYER_KEYS.includes(key) && key !== 'id' && key !== 'children') merged[key] = value;
       }
+      const metadata = withRecordUrl(node, data?.metadata?.url, sharedLibrary);
+      if (metadata === undefined) delete merged.metadata;
+      else merged.metadata = metadata;
       if (JSON.stringify(merged) === JSON.stringify(node)) return null;
       return { ...base, layers: layerList(base).map((l) => (l.id === selectedId ? merged : l)) };
     });

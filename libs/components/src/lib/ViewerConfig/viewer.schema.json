@@ -469,7 +469,16 @@
         "legend_type": { "title": "Tipo de legenda", "description": "Tipo da legenda.", "type": "string" },
         "legend_html": { "title": "Legenda HTML", "description": "Legenda em HTML.", "type": "string" },
         "legend_label": { "title": "Etiqueta da legenda", "description": "Texto da legenda.", "type": "string" },
-        "metadata": { "title": "Metadados", "description": "Metadados do nó.", "type": "object" },
+        "metadata": {
+          "title": "Metadados",
+          "description": "Metadados do nó.",
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "url": { "title": "Ficha de metadados", "description": "Endereço da ficha que Abrir Ficha abre, com http:// ou https://. Vazio, uma camada WMS usa a ficha que o serviço indica.", "type": "string", "pattern": "^\\s*((https?:/)?/\\S+)?\\s*$" },
+            "data": { "title": "Dados", "description": "Linhas adicionais da informação do tema.", "type": "array" }
+          }
+        },
         "datatable": { "title": "Tabela de atributos", "description": "Opções da tabela de atributos da camada.", "type": "object" },
         "download": { "title": "Descarga", "description": "Opções da descarga da camada.", "type": "object" },
         "print": { "title": "Impressão", "description": "Opções da camada nas impressões.", "type": ["object", "array"] },

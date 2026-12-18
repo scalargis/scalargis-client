@@ -1,6 +1,7 @@
 import React, { useContext, useEffect, useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { Alert, Button, Grid, Group, Input, Loader, Tabs, TextInput } from '@mantine/core';
+import { viewerConfigSchema } from '@scalargis/components';
 import { CodeEditor, notify, IconArrowLeft, IconSave, IconHome, IconHistory, IconSitemap } from '@scalargis/ui';
 
 import AppContext from '../../../AppContext';
@@ -16,6 +17,8 @@ const USAGE_TAB = { value: 'usage', label: 'Utilizações', icon: IconSitemap };
 const HISTORY_TAB = { value: 'history', label: 'Histórico', icon: IconHistory };
 
 const CODE_PATTERN = /^[a-z0-9-]+$/;
+
+const RECORD_URL_PATTERN = new RegExp(viewerConfigSchema.definitions.layer.properties.metadata.properties.url.pattern);
 
 /** Returns the layer object of a JSON text, or null. */
 const parseLayer = (text) => {
@@ -70,6 +73,20 @@ function SharedLayerForm(props) {
     if (!layer) return;
     if (value) layer.title = value;
     else delete layer.title;
+    setValue('layer_json', JSON.stringify(layer, null, 2), { shouldDirty: true, shouldValidate: true });
+  };
+
+  const metadata = layerObject?.metadata;
+  const metadataIsObject = metadata === undefined || (!!metadata && typeof metadata === 'object' && !Array.isArray(metadata));
+  const recordUrl = metadataIsObject ? metadata?.url ?? '' : '';
+
+  const setRecordUrl = (value) => {
+    const layer = parseLayer(getValues('layer_json'));
+    if (!layer) return;
+    const { url, ...rest } = layer.metadata || {};
+    if (value) layer.metadata = { ...rest, url: value };
+    else if (Object.keys(rest).length) layer.metadata = rest;
+    else delete layer.metadata;
     setValue('layer_json', JSON.stringify(layer, null, 2), { shouldDirty: true, shouldValidate: true });
   };
 
@@ -182,6 +199,16 @@ function SharedLayerForm(props) {
                   disabled={!layerObject || (layerObject.title !== undefined && typeof layerObject.title !== 'string')}
                   onChange={(e) => setTitle(e.currentTarget.value)}
                   data-testid="shared-layer-title" />
+              </Grid.Col>
+
+              <Grid.Col span={12}>
+                <TextInput id="metadata_url" label="Ficha de metadados"
+                  description="O endereço que Abrir Ficha abre, com http:// ou https://. Vazio, uma camada WMS usa a ficha que o serviço indica."
+                  value={typeof recordUrl === 'string' ? recordUrl : ''}
+                  error={typeof recordUrl === 'string' && !RECORD_URL_PATTERN.test(recordUrl) ? 'O valor não tem o formato pedido.' : undefined}
+                  disabled={!layerObject || !metadataIsObject || typeof recordUrl !== 'string'}
+                  onChange={(e) => setRecordUrl(e.currentTarget.value)}
+                  data-testid="shared-layer-metadata-url" />
               </Grid.Col>
 
               <Grid.Col span={12}>

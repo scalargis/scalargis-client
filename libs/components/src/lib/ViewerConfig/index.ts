@@ -168,6 +168,8 @@ export function describeViewerConfigFault(fault: ViewerConfigFault): string {
       return `O valor deve ser ${p['comparison']} ${p['limit']}.`;
     case 'maximum':
       return `O valor deve ser ${p['comparison']} ${p['limit']}.`;
+    case 'pattern':
+      return 'O valor não tem o formato pedido.';
     case 'anyOf':
     case 'oneOf':
       return 'O valor não tem nenhuma das formas aceites.';

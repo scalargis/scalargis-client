@@ -5,7 +5,8 @@ import { CollapsiblePanel, IconAngleUp, IconAngleDown, IconClock } from '@scalar
 import TimelineControl from './TimelineControl';
 import { MainMenuButton } from '../../components';
 import { timelineVisible, setTimelineVisible } from './visibility';
-import { capabilitiesUrl, readTimeDimension } from './capabilities';
+import { capabilitiesUrl } from '../../utils/capabilitiesUrl';
+import { readTimeDimension } from './capabilities';
 import { parseDimension, unionDimensions, restrictDimension } from './time';
 export { default as configSchema } from './config.schema.json';
 
