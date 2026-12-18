@@ -225,6 +225,7 @@ export default function SearchLayerResults(props) {
             o[k] = _formatValue(rowData, o[k]);
         });
       }
+      new_value = JSON.parse(JSON.stringify(value));
       iter(new_value);
     } else {
       new_value = _formatValue(rowData, value);
