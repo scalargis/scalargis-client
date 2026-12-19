@@ -119,7 +119,7 @@
     "typescript": "5.9.3",
     "typescript-eslint": "^8.59.2",
     "util": "^0.12.5",
-    "vite": "7.3.7",
+    "vite": "7.3.8",
     "vitest": "^4.1.12"
   },
   "overrides": {
