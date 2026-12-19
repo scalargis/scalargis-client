@@ -30,8 +30,11 @@ const provider = (apiUrl, httpClient = fetchJson) => ({
         const parsed = new URLSearchParams(query);
         const qstring = parsed.toString();
         const url = `${apiUrl}/${resource}?${qstring}`;
+        const options = params.fields
+            ? { headers: new Headers({ Accept: 'application/json', 'X-Fields': params.fields }) }
+            : {};
 
-        return httpClient(url).then(({ headers, json }) => ({
+        return httpClient(url, options).then(({ headers, json }) => ({
             data: json.items || json,
             //total: parseInt(headers.get('content-range').split('/').pop(), 10),
             total: json.total != null ? json.total : json.length || 0

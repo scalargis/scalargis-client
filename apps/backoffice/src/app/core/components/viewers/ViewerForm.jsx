@@ -223,17 +223,22 @@ function ViewerForm(props) {
       filter: {}
     }
 
+    const params_roles = { ...params, fields: 'total,items{id,name}' };
+
+    const params_prints = { ...params, fields: 'total,items{id,code,title}' };
+
     const params_print_groups = {
       pagination: { page: 1, perPage: 1000},
       sort: { field: 'title', order: 'Asc' },
-      filter: {}
+      filter: {},
+      fields: 'total,items{id,code,title}'
     }
 
     setIsLoading(true);
 
     Promise.all([
-      dataProvider(API_URL + '/security').getList('roles', params).catch((error) => error),
-      dataProvider(API_URL + '/portal').getList('prints', params).catch((error) => error),
+      dataProvider(API_URL + '/security').getList('roles', params_roles).catch((error) => error),
+      dataProvider(API_URL + '/portal').getList('prints', params_prints).catch((error) => error),
       dataProvider(API_URL + '/portal').getList('prints/groups', params_print_groups).catch((error) => error)
     ]).then((result) => {
       const roles_result = result[0];

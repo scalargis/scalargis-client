@@ -109,13 +109,15 @@ function PrintGroupForm(props) {
     const params = {
       pagination: { page: 1, perPage: 1000},
       sort: { field: 'name', order: 'Asc' },
-      filter: {}
+      filter: {},
+      fields: 'total,items{id,code,title}'
     }
 
     const params_groups = {
       pagination: { page: 1, perPage: 1000},
       sort: { field: 'title', order: 'Asc' },
-      filter: {}
+      filter: {},
+      fields: 'total,items{id,code,title}'
     }
 
     Promise.all([
