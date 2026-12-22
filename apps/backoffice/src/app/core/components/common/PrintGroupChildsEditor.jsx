@@ -3,64 +3,93 @@ import { ActionIcon, Alert, Box, Button, Grid, Group, MultiSelect, Paper } from 
 import { CollapsiblePanel, ConfirmPopover, IconInfoCircle, IconX } from '@scalargis/ui';
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { getItemStyle, getFieldListStyle } from "./utils";
+import { searchPrintRecords } from "./printRecords";
 
 
-function RecordSelector(props) {
+const SEARCH_PAUSE = 300;
+const NOT_SEARCHED = { text: '', records: [], truncated: false, failed: false };
 
-  const [records, setRecords] = useState(props?.data ? [...props.data] : []);
+const SEARCH_TEXTS = {
+  placeholder: 'Pesquisar código ou título',
+  hint: 'Escreva para pesquisar',
+  searching: 'A pesquisar...',
+  failed: 'Não foi possível pesquisar. Altere o texto para tentar de novo.',
+  truncated: 'Só aparecem os primeiros resultados. Escreva mais letras para restringir a lista.',
+  allAdded: 'Os registos encontrados já foram adicionados',
+  none: 'Não foram encontrados registos'
+};
 
-  const [availableRecords, setAvailableRecords] = useState(props.list || []);
-  const [selectedRecords, setSelectedRecords] = useState(null);
+const toOption = (record) => ({ value: String(record.id), label: record.title || record.code || '', code: record.code });
+
+/** Returns the text that the picker shows when it lists no option. */
+const emptyText = (query, found, matches) => {
+  if (!query) return SEARCH_TEXTS.hint;
+  if (found.text !== query) return SEARCH_TEXTS.searching;
+  if (found.failed) return SEARCH_TEXTS.failed;
+  if (found.truncated) return SEARCH_TEXTS.truncated;
+  return matches.length ? SEARCH_TEXTS.allAdded : SEARCH_TEXTS.none;
+};
+
+/** Picker that searches the prints or the print groups on the server while the user types. */
+function RecordSelector({ apiUrl, resource, data, excludeId, onChange }) {
+
+  const [search, setSearch] = useState('');
+  const [found, setFound] = useState(NOT_SEARCHED);
+  const [picked, setPicked] = useState([]);
+
+  const query = search.trim();
 
   useEffect(() => {
-    setAvailableRecords([...props.list]);
-  }, [props.list]);
+    if (!query) {
+      setFound(NOT_SEARCHED);
+      return undefined;
+    }
+    let live = true;
+    const timer = setTimeout(() => {
+      searchPrintRecords(apiUrl, resource, query)
+        .then((result) => { if (live) setFound({ ...NOT_SEARCHED, ...result, text: query }); })
+        .catch(() => { if (live) setFound({ ...NOT_SEARCHED, text: query, failed: true }); });
+    }, SEARCH_PAUSE);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [apiUrl, resource, query]);
 
-  useEffect(() => {
-    setRecords([...props.data]);
-  }, [props.data]);
+  const added = new Set((data || []).map((record) => record.id));
+  const matches = found.text === query ? found.records.filter((record) => record.id !== excludeId) : [];
+  const available = matches.filter((record) => !added.has(record.id));
+  const known = new Map([...picked, ...available].map((record) => [String(record.id), record]));
+  const options = available.map(toOption);
+  const dropdown = found.truncated && options.length ? [{ group: SEARCH_TEXTS.truncated, items: options }] : options;
 
-
-  // MultiSelect exchanges string values; ids are numbers everywhere else.
   const addRecords = () => {
-    if (!availableRecords || !selectedRecords) return;
-
-    const ids = selectedRecords.map(Number);
-    let new_records = availableRecords.filter(v => ids.includes(v.id));
-    new_records = [...new_records, ...props.data];
-    props.onChange(new_records);
-
-    setSelectedRecords(null);
+    onChange([...picked.filter((record) => !added.has(record.id)), ...(data || [])]);
+    setPicked([]);
   }
-
-  const options = (availableRecords || [])
-    .filter(p => !(records || []).map(f=>f.id).includes(p.id))
-    .map(p => ({ value: String(p.id), label: p.title || '', code: p.code }));
 
   return (
     <Paper p="xs">
         <Box p="xs" pl={0} mb="sm">
           <MultiSelect
-            data={options}
-            value={selectedRecords || []}
-            onChange={(value) => setSelectedRecords(value.length ? value : null)}
-            placeholder="Selecionar"
+            data={[...known.values()].map(toOption)}
+            value={picked.map((record) => String(record.id))}
+            onChange={(values) => setPicked(values.map((value) => known.get(value)))}
+            searchValue={search}
+            onSearchChange={setSearch}
+            clearSearchOnChange={false}
+            placeholder={SEARCH_TEXTS.placeholder}
             renderOption={({ option }) => <div>{`[${option.code}] ${option.label}`}</div>}
-            filter={({ options, search }) => {
-              const query = (search || '').toLowerCase().trim();
-              if (!query) return options;
-              return options.filter((o) =>
-                `${o.code} ${o.label}`.toLowerCase().includes(query)
-              );
-            }}
-            nothingFoundMessage="Não foram encontrados registos"
+            filter={() => dropdown}
+            loading={!!query && found.text !== query}
+            nothingFoundMessage={emptyText(query, found, matches)}
             searchable clearable />
         </Box>
         <Grid gap="sm">
           <Grid.Col span="auto"></Grid.Col>
           <Grid.Col span="auto">
               <Button type="button"
-                disabled={(!selectedRecords || selectedRecords.length === 0)}
+                disabled={picked.length === 0}
               onClick={addRecords}>Adicionar</Button>
           </Grid.Col>
           <Grid.Col span="auto"></Grid.Col>
@@ -218,8 +247,9 @@ class PrintGroupChildsEditor extends Component {
               <Grid mb="md" gap="sm">
                 <Grid.Col span={12}>
                   <RecordSelector
+                    apiUrl={this.props.apiUrl}
+                    resource="prints"
                     data={this.state.data.prints}
-                    list={this.props.printsList}
                     onChange={(data) => {
                       this.onPrintsChange(data);
                     }}
@@ -249,8 +279,10 @@ class PrintGroupChildsEditor extends Component {
               <Grid mb="md" gap="sm">
                 <Grid.Col span={12}>
                   <RecordSelector
+                    apiUrl={this.props.apiUrl}
+                    resource="prints/groups"
+                    excludeId={this.props.excludeGroupId}
                     data={this.state.data.groups}
-                    list={this.props.groupsList}
                     onChange={(data) => {
                       this.onGroupsChange(data);
                     }}

@@ -69,7 +69,7 @@ export function useRecordHistory({ url, savedCount, current, fromSnapshot, onRes
   const load = useCallback((row) => {
     setBusy(true);
     return fetchJson(`${url}/${row.id}`)
-      .then(({ json }) => ({ row, payload: fromSnapshot(json.snapshot || {}) }))
+      .then(async ({ json }) => ({ row, payload: await fromSnapshot(json.snapshot || {}) }))
       .catch(() => {
         notify.error('Histórico', 'Não foi possível carregar o estado');
         return null;

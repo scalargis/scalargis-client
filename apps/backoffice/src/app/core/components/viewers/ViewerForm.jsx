@@ -35,6 +35,7 @@ import { useRecordHistory } from '../common/RecordHistory';
 import { isAdmin, isAdminOrManager } from '../../utils';
 
 import PrintGroupChildsEditor from "../common/PrintGroupChildsEditor";
+import { resolvePrintRecords } from '../common/printRecords';
 import PageSection from '../common/PageSection';
 import ViewerFormView from './ViewerFormView';
 import SharedLayerPicker, { unknownSharedCodes, useSharedLibrary } from './SharedLayerPicker';
@@ -175,8 +176,6 @@ function ViewerForm(props) {
 
   const [selectedOwner, setSelectedOwner] = useState(data?.owner ? { id: data.owner.id, username: data.owner.username, name: data.owner.name, active: data.owner.active } : null);
 
-  const [printsList, setPrintsList] = useState([]);
-  const [groupsList, setGroupsList] = useState([]);
   const [printChilds, setPrintChilds] = useState({ prints: props.data?.prints || [], groups: props.data?.print_groups || [] });
 
   const customStyleEditor = useRef(null);
@@ -217,46 +216,19 @@ function ViewerForm(props) {
   });
 
   useEffect(() => {
-    const params = {
-      pagination: { page: 1, perPage: 1000},
-      sort: { field: 'name', order: 'Asc' },
-      filter: {}
-    }
-
-    const params_roles = { ...params, fields: 'total,items{id,name}' };
-
-    const params_prints = { ...params, fields: 'total,items{id,code,title}' };
-
-    const params_print_groups = {
-      pagination: { page: 1, perPage: 1000},
-      sort: { field: 'title', order: 'Asc' },
-      filter: {},
-      fields: 'total,items{id,code,title}'
-    }
-
     setIsLoading(true);
 
-    Promise.all([
-      dataProvider(API_URL + '/security').getList('roles', params_roles).catch((error) => error),
-      dataProvider(API_URL + '/portal').getList('prints', params_prints).catch((error) => error),
-      dataProvider(API_URL + '/portal').getList('prints/groups', params_print_groups).catch((error) => error)
-    ]).then((result) => {
-      const roles_result = result[0];
+    dataProvider(API_URL + '/security').getList('roles', {
+      pagination: { page: 1, perPage: 1000},
+      sort: { field: 'name', order: 'Asc' },
+      filter: {},
+      fields: 'total,items{id,name}'
+    }).then((result) => {
       const rids = props?.data?.roles ? props.data.roles.map(v => v.id) : [];
-      setAvailableRoles(sortRolesArray(roles_result.data.filter(v => !rids.includes(v.id))
+      setAvailableRoles(sortRolesArray(result.data.filter(v => !rids.includes(v.id))
         .map(r => { return { id: r.id, name: r.name} })));
-      setRoleNames((roles_result.data || []).map(r => r.name));
-
-      const prints_result = result[1]?.data || [];
-      setPrintsList(prints_result);
-      const groups_result = result[2]?.data || [];
-      setGroupsList(groups_result);
-
-      setIsLoading(false);
-
-    }).catch((error) => {
-      setIsLoading(false);
-    });
+      setRoleNames(result.data.map(r => r.name));
+    }).catch(() => null).finally(() => setIsLoading(false));
 
     if (!(props?.data?.id)) {
       findUserByEmail(API_URL, props.auth?.data?.username).then((owner) => {
@@ -359,32 +331,38 @@ function ViewerForm(props) {
     url: data.id ? `${API_URL}/portal/viewers/${data.id}/history` : null,
     savedCount: summary.savedCount,
     current: () => buildData(getValues()),
-    fromSnapshot: (s) => ({
-      id: s.id,
-      name: s.name,
-      title: s.title,
-      description: s.description,
-      slug: s.slug,
-      keywords: s.keywords,
-      is_active: s.is_active,
-      show_help: s.show_help,
-      show_credits: s.show_credits,
-      show_contact: s.show_contact,
-      on_homepage: s.on_homepage,
-      send_email_notifications_admin: s.send_email_notifications_admin !== false,
-      email_notifications_admin: s.email_notifications_admin || null,
-      email_notifications_admin_roles: s.email_notifications_admin_roles?.length ? s.email_notifications_admin_roles : null,
-      img_icon: s.img_icon || null,
-      img_logo: s.img_logo || null,
-      img_logo_alt: s.img_logo_alt || null,
-      manifest_json: s.manifest_json ?? null,
-      custom_style: s.custom_style || null,
-      config_json: s.config_json ?? {},
-      owner_id: s.owner_id ?? null,
-      roles: s.roles || [],
-      prints: (s.prints || []).map((id) => printsList.find((p) => p.id === id) || { id }),
-      print_groups: (s.print_groups || []).map((id) => groupsList.find((g) => g.id === id) || { id })
-    }),
+    fromSnapshot: async (s) => {
+      const [prints, print_groups] = await Promise.all([
+        resolvePrintRecords(API_URL, 'prints', s.prints || [], [...(data.prints || []), ...printChilds.prints]),
+        resolvePrintRecords(API_URL, 'prints/groups', s.print_groups || [], [...(data.print_groups || []), ...printChilds.groups])
+      ]);
+      return {
+        id: s.id,
+        name: s.name,
+        title: s.title,
+        description: s.description,
+        slug: s.slug,
+        keywords: s.keywords,
+        is_active: s.is_active,
+        show_help: s.show_help,
+        show_credits: s.show_credits,
+        show_contact: s.show_contact,
+        on_homepage: s.on_homepage,
+        send_email_notifications_admin: s.send_email_notifications_admin !== false,
+        email_notifications_admin: s.email_notifications_admin || null,
+        email_notifications_admin_roles: s.email_notifications_admin_roles?.length ? s.email_notifications_admin_roles : null,
+        img_icon: s.img_icon || null,
+        img_logo: s.img_logo || null,
+        img_logo_alt: s.img_logo_alt || null,
+        manifest_json: s.manifest_json ?? null,
+        custom_style: s.custom_style || null,
+        config_json: s.config_json ?? {},
+        owner_id: s.owner_id ?? null,
+        roles: s.roles || [],
+        prints,
+        print_groups
+      };
+    },
     onRestore: (p) => {
       VIEWER_FORM_KEYS.forEach((k) => setValue(k, p[k] ?? null, { shouldDirty: true }));
       setConfigJson(JSON.stringify(p.config_json || {}, null, 2));
@@ -759,8 +737,7 @@ function ViewerForm(props) {
 
             <PrintGroupChildsEditor
               data={printChilds}
-              printsList={printsList}
-              groupsList={groupsList}
+              apiUrl={API_URL}
               onChange={(data) => {
                 setPrintChilds(data);
               }}

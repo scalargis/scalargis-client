@@ -1,4 +1,4 @@
-import React, { useContext, useState, useEffect } from 'react';
+import React, { useContext, useState } from 'react';
 import { connect } from 'react-redux';
 import { useForm, Controller } from 'react-hook-form';
 import {
@@ -28,6 +28,7 @@ import { useRecordNavigation } from '../common/useRecord';
 import { useChangeSummary } from '../common/ChangeSummary';
 import { useRecordHistory } from '../common/RecordHistory';
 import { scalesToArray } from '../common/utils';
+import { resolvePrintRecords } from '../common/printRecords';
 import PageSection from '../common/PageSection';
 
 
@@ -59,9 +60,6 @@ function PrintGroupForm(props) {
   const [activeTab, setActiveTab] = useState('base');
 
   const [data, setData] = useState(props.data);
-
-  const [printsList, setPrintsList] = useState([]);
-  const [groupsList, setGroupsList] = useState([]);
 
   const [scaleList, setScaleList] = useState(buildScaleList([1000,2000,5000,10000,20000,25000,50000], data.restrict_scales_list));
 
@@ -104,35 +102,6 @@ function PrintGroupForm(props) {
   });
 
   const restrictScales = watch("restrict_scales");
-
-  useEffect(() => {
-    const params = {
-      pagination: { page: 1, perPage: 1000},
-      sort: { field: 'name', order: 'Asc' },
-      filter: {},
-      fields: 'total,items{id,code,title}'
-    }
-
-    const params_groups = {
-      pagination: { page: 1, perPage: 1000},
-      sort: { field: 'title', order: 'Asc' },
-      filter: {},
-      fields: 'total,items{id,code,title}'
-    }
-
-    Promise.all([
-      dataProvider(API_URL + '/portal').getList('prints', params).catch((error) => error),
-      dataProvider(API_URL + '/portal').getList('prints/groups', params_groups).catch((error) => error)
-    ]).then((result) => {
-      const prints_result = result[0]?.data || [];
-      setPrintsList(prints_result);
-      const groups_result = result[1]?.data || [];
-      setGroupsList(groups_result);
-    }).catch((error) => {
-      console.log(error)
-    });
-
-  }, []);
 
   const addScaleFromPicker = () => {
     const value = typeof newScale === 'number' ? newScale : null;
@@ -187,8 +156,12 @@ function PrintGroupForm(props) {
     url: data.id ? `${API_URL}/portal/prints/groups/${data.id}/history` : null,
     savedCount: summary.savedCount,
     current: () => buildData(getValues(), geometryFilter || savedGeometry),
-    fromSnapshot: (snapshot) => {
+    fromSnapshot: async (snapshot) => {
       const s = scalesToArray({ ...snapshot });
+      const [prints, groups] = await Promise.all([
+        resolvePrintRecords(API_URL, 'prints', s.prints || [], [...(data.prints || []), ...groupChilds.prints]),
+        resolvePrintRecords(API_URL, 'prints/groups', s.groups || [], [...(data.groups || []), ...groupChilds.groups])
+      ]);
       const values = {};
       Object.keys(getValues()).forEach((k) => { values[k] = s[k] ?? null; });
       if ('config_json' in values) {
@@ -198,8 +171,8 @@ function PrintGroupForm(props) {
         ...values,
         form_fields: s.form_fields || { fields: {}, groups: {} },
         layouts: s.layouts || [],
-        prints: (s.prints || []).map((id) => printsList.find((p) => p.id === id) || { id }),
-        groups: (s.groups || []).map((id) => groupsList.find((g) => g.id === id) || { id }),
+        prints,
+        groups,
         geom_filter: s.geom_filter ?? null,
         geom_filter_srid: s.geom_filter_srid ?? null,
         tolerance_filter: s.tolerance_filter ?? null
@@ -549,8 +522,8 @@ function PrintGroupForm(props) {
 
             <PrintGroupChildsEditor
               data={groupChilds}
-              printsList={printsList}
-              groupsList={data.id ? groupsList.filter(g=>g.id !== data.id) : groupsList}
+              apiUrl={API_URL}
+              excludeGroupId={data.id}
               onChange={(data) => {
                 setGroupChilds(data);
               }}
