@@ -35,6 +35,7 @@
     "d3": "^7.9.0",
     "d3-sankey": "^0.12.3",
     "dayjs": "^1.11.20",
+    "events": "^3.3.0",
     "fig-tree-evaluator": "^2.21.3",
     "file-saver": "^2.0.5",
     "geotiff": "^3.0.5",
