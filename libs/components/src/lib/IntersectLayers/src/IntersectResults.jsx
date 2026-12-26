@@ -139,7 +139,7 @@ export default function IntersectResults(props) {
             notify.success(t("information", "Informação"), `${t("successFileGenerateMsg", "O ficheiro foi gerado com sucesso")}.`);
         })
         .catch(e => {
-            notify.warn(t("error", "Error"), `${t("errorFileGenerateMsg", "Ocorreu um erro ao gerar o ficheiro")}.`);
+            notify.warn(t("error", "Erro"), `${t("errorFileGenerateMsg", "Ocorreu um erro ao gerar o ficheiro")}.`);
         })
         .finally(d => {
             setDownloadingFile(false);

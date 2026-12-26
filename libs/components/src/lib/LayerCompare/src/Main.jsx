@@ -7,6 +7,7 @@ import { i18n as i18nUtils, MainMenuButton } from '../../components';
 
 import LayerCompare from './LayerCompare';
 import useLayerSwipe from './useLayerSwipe';
+import { findAllParents } from '../../TOC/src/TOC/Model';
 
 import './style.css';
 import './control.css';
@@ -114,8 +115,12 @@ export default function Main({ as, config, actions, core, record, utils }) {
     if (!mainMap || !layers) return
     const layersIds = layers.map(e => e.code)
     const checked = config.viewer.config_json.checked.filter(c => { return !layersIds.includes(c); });
-    if (selectedLayer) checked.push(selectedLayer.code)
-    if (selectedSliderLayer) checked.push(selectedSliderLayer.code)
+    const themes = config.viewer.config_json.layers;
+    [selectedLayer, selectedSliderLayer].filter(Boolean).forEach(({ code }) => {
+      [code, ...findAllParents(themes, code)].forEach(id => {
+        if (!checked.includes(id)) checked.push(id);
+      });
+    });
     dispatch(actions.layers_set_checked(checked));
   }, [selectedLayer, selectedSliderLayer])
 

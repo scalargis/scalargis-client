@@ -407,6 +407,7 @@ export function DataGrid<T>({
     minHeight: records?.length ? undefined : EMPTY_MIN_HEIGHT,
     recordsPerPageLabel: uiText('datagrid.recordsPerPage', 'Records per page'),
     ...props,
+    noRecordsText: props.noRecordsText ?? uiText('datagrid.noRecords', 'No records'),
     ...(reordering
       ? { rowFactory: reorderRowFactory, tableWrapper: reorderTableWrapper }
       : {}),

@@ -57,6 +57,7 @@ class Main extends React.Component {
       dragging: false,
       config: props.config,
       filter: '',
+      filterToggled: [],
       opened: opened || [],
       API_URL: API_URL
     }
@@ -72,6 +73,12 @@ class Main extends React.Component {
   };
 
   openTheme(e, id) {
+    if (this.state.filter) {
+      const { filterToggled } = this.state;
+      this.setState({ filterToggled: filterToggled.includes(id) ? filterToggled.filter(i => i !== id) : [...filterToggled, id] });
+      return;
+    }
+
     const { opened } = this.state;
     const index = opened.indexOf(id);
     if (index === -1) opened.push(id);
@@ -227,32 +234,18 @@ class Main extends React.Component {
     }
   }
 
+  /** Marks the themes the filter hides, and returns the ids of the matches and of their parents. */
   filterThemes(themes, filter) {
-    const filterDone = [];
-    // Accent- and case-insensitive substring match: fold both sides so
-    // "analise" finds "Análise" (C-07). Fold (not regex) also sidesteps the
-    // old raw-into-RegExp crash on regex metacharacters typed in the filter.
     const needle = foldDiacritics(filter);
-    themes.forEach(n => {
-      if (filterDone.includes(n.id)) return;
-      if (!filter) {
-        n.filtered = false
-      } else {
-        const hay = foldDiacritics(i18n.translateValue(n.title)) + ' ' + foldDiacritics(i18n.translateValue(n.description));
-        n.filtered = hay.includes(needle) ? false : true;
-      }
-      filterDone.push(n.id);
-      if (!n.filtered) {
-        const parents = findAllParents(themes, n.id);
-        themes.forEach(p => {
-          if (filterDone.includes(p.id)) return;
-          if (parents.includes(p.id)) {
-            p.filtered = false;
-            filterDone.push(p.id);
-          }
-        });
-      }
-    });
+    const textOf = n => foldDiacritics(i18n.translateValue(n.title || '')) + ' ' + foldDiacritics(i18n.translateValue(n.description || ''));
+    const matches = filter
+      ? themes.filter(n => n.id !== 'main' && !n.hidden && textOf(n).includes(needle)).map(n => n.id)
+      : [];
+    const path = new Set(matches);
+    matches.forEach(id => findAllParents(themes, id).forEach(p => path.add(p)));
+    const shown = new Set([...findAllChildren(themes, matches), ...path]);
+    themes.forEach(n => { n.filtered = !!filter && !shown.has(n.id); });
+    return path;
   }
 
   endDragging(e) {
@@ -261,11 +254,11 @@ class Main extends React.Component {
 
 
   changeFilter(e) {
-    this.setState({ ...this.state, filter: e.target.value });
+    this.setState({ ...this.state, filter: e.target.value, filterToggled: [] });
   }
 
   clearFilter(e) {
-    this.setState({ ...this.state, filter: '' });
+    this.setState({ ...this.state, filter: '', filterToggled: [] });
   }
 
   requestSaveSession() {
@@ -371,7 +364,7 @@ class Main extends React.Component {
     const { filter, opened, dragging } = this.state;
     const { layers, checked } = config.viewer.config_json;
     */
-    const { filter, dragging } = this.state;
+    const { filter, filterToggled, dragging } = this.state;
     const { layers, checked, opened } = config.viewer.config_json;
 
     if (!Array.isArray(layers)) return null;
@@ -383,7 +376,9 @@ class Main extends React.Component {
     const logged = core.getLoggedUser();
 
     // Filter themes
-    this.filterThemes(layers, filter);
+    const path = this.filterThemes(layers, filter);
+    const expanded = new Set([...(opened || []), ...path]);
+    filterToggled.forEach(id => expanded.has(id) ? expanded.delete(id) : expanded.add(id));
 
     // Get main items
     const tree = main.children.map(id => layers.find(l => l.id === id)).filter(i => !!i);
@@ -485,7 +480,7 @@ class Main extends React.Component {
             config={config}
             layers={layers}
             checked={checked}
-            opened={opened}
+            opened={filter ? [...expanded] : opened}
             olmap={olmap}
             actions={tocActions}
             onDragStart={e => this.setState({ ...this.state, dragging: true })}

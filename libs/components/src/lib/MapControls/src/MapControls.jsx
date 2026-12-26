@@ -10,7 +10,7 @@ import {
   DragRotate,
   defaults as defaultInteractions,
 } from 'ol/interaction';
-import { FullScreen, defaults as defaultControls } from 'ol/control';
+import { FullScreen, Rotate, Zoom, defaults as defaultControls } from 'ol/control';
 import './style.css';
 
 let mapControls;
@@ -59,7 +59,11 @@ export default function MapControls({ viewer, mainMap, core, dispatch, actions, 
       zoomToExtentControl = new ZoomToExtent(zoom_opts);
     }
 
-    const options = { attribution: false };
+    const options = {
+      attribution: false,
+      zoomOptions: { zoomInTipLabel: t("zoomIn", "Aproximar"), zoomOutTipLabel: t("zoomOut", "Afastar") },
+      rotateOptions: { tipLabel: t("resetRotation", "Repor a rotação") }
+    };
     if (viewer.config_json.exclude_map_controls && viewer.config_json.exclude_map_controls.length > 0) {
       viewer.config_json.exclude_map_controls.forEach(o => {
         options[o] = false;
@@ -131,7 +135,15 @@ export default function MapControls({ viewer, mainMap, core, dispatch, actions, 
   useEffect(() => {
     if (!mainMap) return;
     mainMap.getControls().forEach(c => {
-      if (c instanceof ZoomToExtent) {
+      if (c instanceof Zoom) {
+        const zoomIn = c.element.querySelector('.ol-zoom-in');
+        const zoomOut = c.element.querySelector('.ol-zoom-out');
+        if (zoomIn) zoomIn.title = t("zoomIn", "Aproximar");
+        if (zoomOut) zoomOut.title = t("zoomOut", "Afastar");
+      } else if (c instanceof Rotate) {
+        const btn = c.element.querySelector('button');
+        if (btn) btn.title = t("resetRotation", "Repor a rotação");
+      } else if (c instanceof ZoomToExtent) {
         const btn = c.element.querySelector('button');
         if (btn) btn.title = t("showTotalExtent", "Ver extensão total");
       } else if (c instanceof FullScreen) {

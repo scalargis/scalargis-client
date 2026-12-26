@@ -203,7 +203,7 @@ export default function IntersectForm(props) {
     const outProj = 'EPSG:4326';
 
     if (geometryCol?.current?.getLength && !geometryCol.current.getLength()) {
-      notify.warn(t("error", "Error"), t("geometryRequiredMsg", "É obrigatório definir a geometria"));
+      notify.warn(t("error", "Erro"), t("geometryRequiredMsg", "É obrigatório definir a geometria"));
       return;
     }
 
@@ -253,7 +253,7 @@ export default function IntersectForm(props) {
 
     if (!isValid) {
       const msg = t("geometryMaxAreaMsg", "A geometria não pode ultrapassar a área máxima permitida: {{maxArea}}", undefined, undefined, undefined, { maxArea: `${intersectConfig.maxArea} m².` });
-      notify.warn(t("error", "Error"), msg);
+      notify.warn(t("error", "Erro"), msg);
       return
     }
 
@@ -274,7 +274,7 @@ export default function IntersectForm(props) {
       setSearch({ params: {...data}, results: result?.data });
       openNoResultsMsg();
     }).catch(error => {
-      notify.error('Error', 'Ocorreu um erro ao executar a análise.');
+      notify.error(t("error", "Erro"), t("errorAnalysisMsg", "Ocorreu um erro ao executar a análise."));
       console.log('error', error);
     }).finally(()=>{
       setBlockedPanel(false);
