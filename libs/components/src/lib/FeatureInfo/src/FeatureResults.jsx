@@ -569,6 +569,7 @@ function download(filename, text) {
 }
 
 function formatValue(value, format) {
+  if (value === undefined || value === null) return '';
   let new_value = value;
   if (format) {
     let val = value;
