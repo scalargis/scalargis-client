@@ -18,8 +18,9 @@
     },
     "zoom_min_scale": {
       "title": "Escala mínima do zoom",
-      "description": "Denominador da escala mínima do botão Aproximar ao elemento, por exemplo 100 para 1:100. O zoom nunca aproxima mais do que esta escala e o elemento fica ao centro.",
-      "type": "number"
+      "description": "Denominador da escala mínima do botão Aproximar ao elemento, por exemplo 100 para 1:100. O zoom nunca aproxima mais do que esta escala e o elemento fica ao centro. Sem valor, usa 100. Com 0, não há limite.",
+      "type": "number",
+      "default": 100
     },
     "expand_menu": {
       "title": "Expandir o menu",

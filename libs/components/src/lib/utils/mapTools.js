@@ -25,12 +25,13 @@ export function findComponentId(viewer, type) {
   return (viewer?.config_json?.components || []).find(c => c.type === type)?.id || null;
 }
 
-/** Grows an extent around its centre so a zoom to it stops at the scale 1:minScale. */
+/** Grows an extent around its centre so a zoom to it stops at the scale 1:minScale, 100 when not set and no limit when 0. */
 export function applyMinScale(extent, map, minScale, getResolutionForScale) {
-  if (!extent || !map || !(minScale > 0) || !getResolutionForScale) return extent;
+  const scale = minScale ?? 100;
+  if (!extent || !map || !(scale > 0) || !getResolutionForScale) return extent;
   const size = map.getSize();
   if (!size) return extent;
-  const resolution = getResolutionForScale(minScale, map.getView().getProjection().getUnits());
+  const resolution = getResolutionForScale(scale, map.getView().getProjection().getUnits());
   const width = size[0] * resolution;
   const height = size[1] * resolution;
   if (getWidth(extent) >= width || getHeight(extent) >= height) return extent;
