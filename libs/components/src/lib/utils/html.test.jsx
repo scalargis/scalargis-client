@@ -22,8 +22,9 @@ describe('HTML from layer data', () => {
     expect(element.querySelector('a').getAttribute('href')).not.toContain('alert');
   });
 
-  it('drops handlers and frames from data that is markup, and keeps its link', () => {
-    const element = draw('<a href="https://host.example/a.pdf" target="_blank">a</a><img src="x" onerror="alert(1)"><iframe srcdoc="<script>alert(1)</script>"></iframe>');
+  it('drops handlers, frames, and scripts from data that is markup, and keeps its link', () => {
+    const element = draw('<a href="https://host.example/a.pdf" target="_blank">a</a><img src="x" onerror="alert(1)"><iframe srcdoc="<script>alert(1)</script>"></iframe><script async src="https://host.example/a.js"></script>');
+    expect(document.querySelector('script')).toBeNull();
     expect(element.innerHTML).toBe('<a href="https://host.example/a.pdf" target="_blank">a</a><img src="x">');
   });
 });

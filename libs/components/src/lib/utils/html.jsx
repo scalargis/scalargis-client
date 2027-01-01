@@ -5,6 +5,8 @@ import parse from 'html-react-parser';
 export const fillHtmlTemplate = (template, data) =>
   String(template).replace(/\{\{|\}\}|\{([^{}]+)\}/g, (match, field) => (field ? escape(data[field] || '') : match[0]));
 
-/** Draws an HTML string as React nodes, where no event handler or iframe passes. */
+const DROPPED_TAGS = new Set(['base', 'embed', 'iframe', 'link', 'meta', 'object', 'script']);
+
+/** Draws an HTML string as React nodes, where no event handler, frame, or script passes. */
 export const renderHtml = (html) =>
-  parse(String(html ?? ''), { replace: (node) => (node.name === 'iframe' ? <></> : undefined) });
+  parse(String(html ?? ''), { replace: (node) => (DROPPED_TAGS.has(node.name) ? <></> : undefined) });
