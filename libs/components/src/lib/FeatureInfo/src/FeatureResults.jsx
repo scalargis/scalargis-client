@@ -7,8 +7,9 @@ import OlFeature from 'ol/Feature';
 import OlFormatGeoJSON from "ol/format/GeoJSON";
 import convert from 'convert';
 
-import { i18n, ScriptHtmlContent } from '../../components';
+import { i18n } from '../../components';
 
+import { fillHtmlTemplate, renderHtml } from '../../utils/html';
 import { applyMinScale } from '../../utils/mapTools';
 
 import { MAPCONTROL_NAME } from './utils';
@@ -163,14 +164,7 @@ export default function FeatureResults({ core, config, features, layers, actions
     } else if (rowData.type === 'remote-html') {
       val = <RemoteHtml markup={rowData.value} />
     } else if ((rowData.type || '') === 'html') {
-      if (rowData.value && rowData.value.includes('<script')) {
-        val = <ScriptHtmlContent markup={rowData.value} />
-        return val;
-      }
-
-      val = <div
-          dangerouslySetInnerHTML={{__html: rowData.value}}
-        />
+      val = <div>{renderHtml(rowData.value)}</div>
     }
     return val;
   }
@@ -383,7 +377,9 @@ function getFeatureRows(feat, layer) {
             if (field.value) {
               new_value = field.value;
             }
-            new_value = formatTemplateValue(feat_properties, new_value);
+            new_value = (field.type === 'html' && field.value)
+              ? fillHtmlTemplate(field.value, feat_properties)
+              : formatTemplateValue(feat_properties, new_value);
 
             if (field.action) {              
               const action = {...field.action, data: feat_properties};

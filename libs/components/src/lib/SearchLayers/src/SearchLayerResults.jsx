@@ -5,10 +5,10 @@ import OlFormatGeoJSON from 'ol/format/GeoJSON';
 import OlFeature from 'ol/Feature';
 import {getCenter as olGetCenter} from 'ol/extent';
 
-import parse from 'html-react-parser';
 
 import { i18n } from '../../components';
 
+import { fillHtmlTemplate, renderHtml } from '../../utils/html';
 import { applyMinScale } from '../../utils/mapTools';
 
 import { getFeatureById } from './service';
@@ -119,14 +119,8 @@ export default function SearchLayerResults(props) {
   }
 
   const htmlTemplate = (rowData, field) => {
-    let new_value = field.value ? field.value : rowData[field.name];
-    const rf = (new_value && new_value.match) ? new_value.match(/[^{}]+(?=})/g) : null;
-    if (rf) {
-      rf.forEach(fld => {
-        new_value = new_value.replace(`{${fld}}`, rowData[fld] || '');
-      });
-    }
-    return <div>{parse(new_value)}</div>;
+    const new_value = field.value ? fillHtmlTemplate(field.value, rowData) : rowData[field.name];
+    return <div>{renderHtml(new_value)}</div>;
   }
 
 

@@ -8,7 +8,7 @@ import { Vector } from 'ol/source';
 import Feature from 'ol/Feature';
 import { getCenter } from 'ol/extent';
 import {Circle as CircleStyle, Fill, Stroke, Style} from 'ol/style';
-import parse from 'html-react-parser';
+import { fillHtmlTemplate, renderHtml } from '../../utils/html';
 
 import './style.css'
 import useOutsideClick from './useOutsideClick';
@@ -297,14 +297,7 @@ export default function Main({ core, config, actions, utils, record }) {
 
     if (types?.default) {
       if (types?.default?.html) {
-        let html = types?.default?.html;
-        const rf = (html && html.match) ? html.match(/[^{}]+(?=})/g) : null;
-        if (rf) {
-          rf.forEach(fld => {
-            html = html.replace(`{${fld}}`, option[fld] || '');
-          });
-        }
-        elem = <div>{parse(html)}</div>;
+        elem = <div>{renderHtml(fillHtmlTemplate(types.default.html, option))}</div>;
       }
     }
 
@@ -312,14 +305,7 @@ export default function Main({ core, config, actions, utils, record }) {
       const tpl = types.templates.find( item => item.id === option[types.field]);
       if (tpl) {
         if (tpl?.html) {
-          let html = tpl.html;
-          const rf = (html && html.match) ? html.match(/[^{}]+(?=})/g) : null;
-          if (rf) {
-            rf.forEach(fld => {
-              html = html.replace(`{${fld}}`, option[fld] || '');
-            });
-          }
-          elem = <div>{parse(html)}</div>;
+          elem = <div>{renderHtml(fillHtmlTemplate(tpl.html, option))}</div>;
         } else if (tpl.iconClass) {
           elem = buildDefaultItem(option, tpl.iconClass);
         }

@@ -1,0 +1,29 @@
+import { render } from '@testing-library/react';
+
+import { fillHtmlTemplate, renderHtml } from './html';
+
+const draw = (html) => render(<div>{renderHtml(html)}</div>).container.firstChild;
+
+describe('HTML from layer data', () => {
+  it.each([
+    '"><img src=x onerror=alert(1)>',
+    "' onmouseover='alert(1)",
+    '<script>alert(1)</script>',
+    '<iframe srcdoc="<script>alert(1)</script>"></iframe>',
+  ])('stays text when a template takes the value %s', (value) => {
+    const element = draw(fillHtmlTemplate(`<a title='{name}' href="/docs/{name}">{name}</a>`, { name: value }));
+    expect([...element.querySelectorAll('*')].map((node) => node.tagName)).toEqual(['A']);
+    expect(element.firstChild.getAttributeNames().sort()).toEqual(['href', 'title']);
+    expect(element.textContent).toBe(value);
+  });
+
+  it('runs no javascript: address that a value gives to a link', () => {
+    const element = draw(fillHtmlTemplate('<a href="{url}">open</a>', { url: 'javascript:alert(1)' }));
+    expect(element.querySelector('a').getAttribute('href')).not.toContain('alert');
+  });
+
+  it('drops handlers and frames from data that is markup, and keeps its link', () => {
+    const element = draw('<a href="https://host.example/a.pdf" target="_blank">a</a><img src="x" onerror="alert(1)"><iframe srcdoc="<script>alert(1)</script>"></iframe>');
+    expect(element.innerHTML).toBe('<a href="https://host.example/a.pdf" target="_blank">a</a><img src="x">');
+  });
+});

@@ -85,6 +85,7 @@ import {
 import * as i18n from './utils/i18n';
 import * as utils from './utils/common';
 import { runJob, JobError } from './utils/jobs';
+import { fillHtmlTemplate, renderHtml } from './utils/html';
 import { addExtentMargin } from './utils/mapTools';
 import { useComponentTour, componentTourListed } from './utils/componentTour';
 
@@ -176,6 +177,8 @@ export {
   i18n,
   utils,
   addExtentMargin,
+  fillHtmlTemplate,
+  renderHtml,
   runJob,
   JobError,
   useComponentTour,
