@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import i18next from 'i18next';
 
 import { i18n } from '../../components';
+import { renderHtml } from '../../utils/html';
 import { IconExternalLink } from '@scalargis/ui';
 import { discoverRecords, webLink } from './record';
 
@@ -81,7 +82,7 @@ class ThemeInfo extends React.Component {
         { theme.description ?
         <div className="field grid">
             <div className="col-4">{i18next.t("description", "Descrição")}</div>
-            <div className="col-8" dangerouslySetInnerHTML={{ __html: theme.description }}></div>
+            <div className="col-8">{renderHtml(theme.description)}</div>
         </div> : null }
         <RecordLinks theme={theme} core={core} viewer={viewer} models={models} />
         { (theme.metadata && theme.metadata.data) ?

@@ -4,6 +4,7 @@ import classNames from 'classnames';
 import { IconAlertTriangle, IconChevronLeft, IconRefresh } from '@scalargis/ui';
 
 import { i18n } from '../../components';
+import { renderHtml } from '../../utils/html';
 
 import { getDescribeFeatureType } from './service';
 import SearchLayerForm from './SearchLayerForm';
@@ -175,7 +176,7 @@ export default function SearchLayers(props) {
                 </div>}
               <div className="search-layer-card-title">{l.title}</div>
               {l.subtitle && <div className="search-layer-card-subtitle">{l.subtitle}</div>}
-              <div className="m-0" dangerouslySetInnerHTML={{__html: l.description || ''}}></div>
+              <div className="m-0">{renderHtml(l.description)}</div>
             </UnstyledButton>
           )
         })}

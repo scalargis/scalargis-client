@@ -1,7 +1,28 @@
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import { renderHtml } from '@scalargis/components';
 import OSM from "ol/source/OSM";
 import OlSourceXYZ from "ol/source/XYZ";
 import OlSourceTileJSON from "ol/source/TileJSON";
 import { removeUrlParam, addUrlParam } from '../../utils';
+
+/** Rewrites the HTML of an outside server as markup that runs no script, for OpenLayers to put on the page. */
+function cleanHtml(html) {
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  flushSync(() => root.render(renderHtml(html)));
+  const clean = host.innerHTML;
+  root.unmount();
+  return clean;
+}
+
+/** A TileJSON source that cleans the attribution of its server. */
+class CleanTileJSON extends OlSourceTileJSON {
+  handleTileJSONResponse(tileJSON) {
+    const { attribution } = tileJSON;
+    super.handleTileJSONResponse({ ...tileJSON, attribution: attribution && cleanHtml(attribution) });
+  }
+}
 
 /** Builds the OL tile source of an OSM, XYZ, WMTSXYZ or TileJSON layer config. */
 export function createTileSource(config) {
@@ -65,7 +86,7 @@ export function createTileSource(config) {
         }
       });
     case 'TileJSON':
-      return new OlSourceTileJSON({ url: config.url });
+      return new CleanTileJSON({ url: config.url });
     default:
       return undefined;
   }

@@ -7,6 +7,7 @@ import DraggableItem from './DraggableItem';
 import Legend from "./Legend";
 
 import { i18n } from '../../../components';
+import { renderHtml } from '../../../utils/html';
 
 class Node extends React.Component {
 
@@ -215,7 +216,7 @@ class Node extends React.Component {
 
                   <div className="detail-container">
                     {!!data.description &&
-                      <div className="theme-description" dangerouslySetInnerHTML={{ __html: data.description }}></div>
+                      <div className="theme-description">{renderHtml(data.description)}</div>
                     }
                     <Legend viewer={config.viewer} tocConfig={record?.config_json} data={data} core={core} actions={actions} models={config.Models} />
                   </div>

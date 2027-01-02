@@ -22,6 +22,11 @@ describe('HTML from layer data', () => {
     expect(element.querySelector('a').getAttribute('href')).not.toContain('alert');
   });
 
+  it('drops the SVG animation that gives a link a javascript: address', () => {
+    const element = draw('<svg><a><animate attributeName="href" values="javascript:alert(1)"></animate><set attributeName="href" to="javascript:alert(1)"></set><text>a</text></a></svg>');
+    expect(element.innerHTML).toBe('<svg><a><text>a</text></a></svg>');
+  });
+
   it('drops handlers, frames, and scripts from data that is markup, and keeps its link', () => {
     const element = draw('<a href="https://host.example/a.pdf" target="_blank">a</a><img src="x" onerror="alert(1)"><iframe srcdoc="<script>alert(1)</script>"></iframe><script async src="https://host.example/a.js"></script>');
     expect(document.querySelector('script')).toBeNull();
