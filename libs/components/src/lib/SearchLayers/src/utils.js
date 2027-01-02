@@ -66,6 +66,11 @@ export const buildUiSchemaFromSchema = (schema) => {
   return uischema;
 }
 
+/** Gives the first geometry field of a feature type, of any geometry type, or null. */
+export const getAreaFieldFromFeatureType = (data) => (
+  data.properties.find(p => /^gml:/.test(p.type))?.name || null
+);
+
 export const getGeometryFieldFromFeatureType = (data) => {
 
   let field = null;

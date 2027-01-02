@@ -150,6 +150,8 @@ export default function SearchLayers(props) {
       layer={layer}
       searchConfig={active}
       schemaConfig={schemaConfig}
+      ignoreAccents={(active.ignore_accents ?? component_cfg.ignore_accents) === true}
+      visibleAreaOption={(active.visible_area_option ?? component_cfg.visible_area_option) === true}
       goPanelSearchPrev={goBack}
       setBlockedPanel={props.setBlockedPanel}
     />

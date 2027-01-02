@@ -274,10 +274,10 @@ export default function SearchLayerResults(props) {
     const paginationProps = showPagination() ? {
       totalRecords,
       page: Math.floor(results.startIndex / results.maxFeatures) + 1,
-      onPageChange: (p) => search((p - 1) * results.maxFeatures, results.maxFeatures, results.filter, results.sort),
+      onPageChange: (p) => search((p - 1) * results.maxFeatures, results.maxFeatures, results.filter, results.sort, results.extent),
       recordsPerPage: results.maxFeatures,
       recordsPerPageOptions: [10, 20, 50],
-      onRecordsPerPageChange: (size) => search(0, size, results.filter, results.sort),
+      onRecordsPerPageChange: (size) => search(0, size, results.filter, results.sort, results.extent),
       recordsPerPageLabel: 'Registos',
       paginationText: ({ from, to, totalRecords: total }) => `${from} - ${to} de ${total}`,
     } : {};
@@ -287,7 +287,7 @@ export default function SearchLayerResults(props) {
       onSortStatusChange: (status) => {
         const new_sort = {};
         new_sort[status.columnAccessor] = status.direction === 'asc' ? 'ASC' : 'DESC';
-        search(0, results.maxFeatures, results.filter, new_sort);
+        search(0, results.maxFeatures, results.filter, new_sort, results.extent);
       },
     } : {};
 

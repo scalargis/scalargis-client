@@ -51,6 +51,18 @@
         }
       }
     },
+    "ignore_accents": {
+      "title": "Pesquisar sem acentos",
+      "description": "Com true, os campos de texto livre ignoram acentos e cedilhas, na pesquisa e no mapa. Só em GeoServer (função strStripAccents). Vale para todas as camadas de pesquisa que não digam outra coisa.",
+      "type": "boolean",
+      "default": false
+    },
+    "visible_area_option": {
+      "title": "Opção Só na área visível",
+      "description": "Com true, o formulário tem a caixa Só na área visível. A caixa só aparece nas camadas com campo da geometria. Vale para todas as camadas de pesquisa que não digam outra coisa.",
+      "type": "boolean",
+      "default": false
+    },
     "use_layers_datatables": {
       "title": "Usar as tabelas das camadas",
       "description": "Com true, a lista vem do datatable das camadas do visualizador e não de layers.",
@@ -154,6 +166,16 @@
             "description": "Com true e com fields_list, o pedido inclui também o campo da geometria.",
             "type": "boolean",
             "default": false
+          },
+          "ignore_accents": {
+            "title": "Pesquisar sem acentos",
+            "description": "Com true, os campos de texto livre desta camada ignoram acentos e cedilhas. Sem valor, segue o do componente.",
+            "type": "boolean"
+          },
+          "visible_area_option": {
+            "title": "Opção Só na área visível",
+            "description": "Com true, o formulário desta camada tem a caixa Só na área visível. Sem valor, segue o do componente.",
+            "type": "boolean"
           },
           "schema": {
             "title": "Esquema do formulário",

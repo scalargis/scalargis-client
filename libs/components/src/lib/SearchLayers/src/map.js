@@ -2,6 +2,7 @@ import OLGroupLayer from 'ol/layer/Group'
 import OlLayerVector from 'ol/layer/Vector';
 import OlSourceVector from 'ol/source/Vector';
 import OlFormatGeoJSON from 'ol/format/GeoJSON';
+import { transformExtent } from 'ol/proj';
 import {Circle as OlStyleCircle, Fill as OlStyleFill, Stroke as OlStyleStroke, 
   Style as OlStyle} from 'ol/style';
   
@@ -58,6 +59,14 @@ export function findOlLayer(id, mainMap) {
     if (l.get('id') === id) layer = l;
   });
   return layer;
+}
+
+/** The extent of the map view in EPSG:4326, or null when the map has no size. */
+export const getVisibleExtent = (map) => {
+  const size = map?.getSize();
+  if (!size?.[0] || !size?.[1]) return null;
+  const view = map.getView();
+  return transformExtent(view.calculateExtent(size), view.getProjection(), 'EPSG:4326');
 }
 
 export const createStyle = (props) => {

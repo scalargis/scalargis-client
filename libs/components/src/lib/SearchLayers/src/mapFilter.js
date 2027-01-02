@@ -24,8 +24,9 @@ const toCqlPattern = (pattern) => {
 /** Turns search conditions into a CQL filter, or null with no condition. */
 export const conditionsToCql = (conditions) => {
   if (!conditions?.length) return null;
-  return conditions.map(({ field, operator, value }) => {
-    const name = `"${field.replace(/"/g, '""')}"`;
+  return conditions.map(({ field, operator, value, ignoreAccents }) => {
+    const column = `"${field.replace(/"/g, '""')}"`;
+    const name = ignoreAccents ? `strStripAccents(${column})` : column;
     return operator === 'equal'
       ? `${name} = ${quote(String(value))}`
       : `${name} ILIKE ${quote(toCqlPattern(value))}`;

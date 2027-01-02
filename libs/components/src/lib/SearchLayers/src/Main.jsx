@@ -9,8 +9,14 @@ import componentActions from './actions';
 import componentReducers from './reducers';
 import SearchLayers from './SearchLayers';
 import { createLayer } from './map';
+import { loadTranslations } from './i18n/index';
 import './style.scss';
 export { default as configSchema } from './config.schema.json';
+
+/** Component translations. */
+export const translations = {
+  load: loadTranslations
+};
 
 
 /**

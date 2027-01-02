@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { FigTreeEvaluator } from 'fig-tree-evaluator';
-import { Alert, Button, Group } from '@mantine/core';
+import { Alert, Button, Checkbox, Group } from '@mantine/core';
 import { notify, IconChevronLeft, IconInfoCircle } from '@scalargis/ui';
 
 import {
@@ -13,6 +14,8 @@ import {
 
 import { getFeatures, getSearchConditions } from './service';
 import { conditionsToCql, setMapFilter } from './mapFilter';
+import { getVisibleExtent } from './map';
+import { I18N_NAMESPACE } from './i18n/index';
 import SearchLayerResults from './SearchLayerResults';
 
 
@@ -21,9 +24,10 @@ const fig = new FigTreeEvaluator({ evaluateFullObject: true });
 
 export default function SearchLayerForm(props) {
   const {core, viewer, auth, actions, pubsub, dispatch, mainMap, Models, layers, layer,
-    searchConfig, schemaConfig, goPanelSearchPrev} = props;
+    searchConfig, schemaConfig, ignoreAccents, visibleAreaOption, goPanelSearchPrev} = props;
 
-  const {schema={}, uischema={}, geometry_field} = schemaConfig || {};
+  const {schema={}, uischema={}, geometry_field, area_field} = schemaConfig || {};
+  const { t } = useTranslation([I18N_NAMESPACE, 'custom']);
 
   const id = searchConfig?.id;
 
@@ -32,6 +36,10 @@ export default function SearchLayerForm(props) {
   const [formData, setFormData] = useState({});
   const [formErrors, setFormErrors] = useState({});
   const [results, setResults] = useState({});
+  const [visibleOnly, setVisibleOnly] = useState({});
+
+  const areaField = searchConfig?.geometry_field || area_field;
+  const showVisibleArea = visibleAreaOption && !!areaField && !!mainMap;
 
   const lastSearch = useRef(0);
   const pending = useRef(false);
@@ -46,7 +54,7 @@ export default function SearchLayerForm(props) {
 
   const validationMode = JsonFormValidationMode[searchConfig?.validationMode];
 
-  const doSearch = (startIndex=0, maxFeatures, filter, sort) => {
+  const doSearch = (startIndex=0, maxFeatures, filter, sort, extent) => {
     let start = null;
     let numRecords = null;
 
@@ -61,12 +69,16 @@ export default function SearchLayerForm(props) {
     pending.current = true;
     props.setBlockedPanel(true);
 
-    return getFeatures({core, cfg, schema, startIndex: start, maxFeatures: numRecords, filter, sort, viewer, auth}).then(data=> {
+    const area = extent ? { field: areaField, extent } : null;
+
+    return getFeatures({core, cfg, schema, startIndex: start, maxFeatures: numRecords, filter, sort, viewer, auth,
+      ignoreAccents, area}).then(data=> {
       if (search !== lastSearch.current) return;
       const new_results = {...results};
       new_results[id] ={
         filter: filter || {},
         sort: sort || {},
+        extent,
         startIndex,
         maxFeatures: numRecords,
         total: data.total,
@@ -74,7 +86,7 @@ export default function SearchLayerForm(props) {
       };
       if (layer && layer.current) layer.current.getSource().clear();
       setResults(new_results);
-      filterMap(conditionsToCql(getSearchConditions(filter, schema)));
+      filterMap(conditionsToCql(getSearchConditions(filter, schema, ignoreAccents)));
     }).catch(error => {
       if (search !== lastSearch.current) return;
       console.log(error);
@@ -122,6 +134,18 @@ export default function SearchLayerForm(props) {
           </JsonFormContext.Provider>
         </div>
 
+        {showVisibleArea &&
+          <Checkbox
+            mt="md"
+            label={t('visibleAreaOnly', 'Só na área visível')}
+            checked={!!visibleOnly[id]}
+            onChange={e => {
+              const checked = e.currentTarget.checked;
+              setVisibleOnly(prev => ({...prev, [id]: checked}));
+            }}
+          />
+        }
+
         <Group justify="center" mt="md">
           <Button onClick={() => {
               const _formdata = {...formData};
@@ -135,6 +159,7 @@ export default function SearchLayerForm(props) {
               const _results = {...results};
               _results[id] = null;
               setResults(_results);
+              setVisibleOnly(prev => ({...prev, [id]: false}));
 
               if (layer && layer.current) layer.current.getSource().clear();
 
@@ -147,6 +172,13 @@ export default function SearchLayerForm(props) {
           </Button>
           <Button onClick={async (e) => {
               if (formErrors[id]?.length) return;
+
+              const onlyVisible = showVisibleArea && visibleOnly[id];
+              const extent = onlyVisible ? getVisibleExtent(mainMap) : null;
+              if (onlyVisible && !extent) {
+                notify.error('Ocorreu um erro', t('visibleAreaUnknown', 'Não foi possível ler a área visível do mapa'));
+                return;
+              }
 
               const getFormData = async (schema, formData, config) => {
                 let _formData = {...formData};
@@ -220,7 +252,7 @@ export default function SearchLayerForm(props) {
                 sort[searchConfig.fields_sort[0]] = 'ASC';
               }
 
-              doSearch(0, null, data, sort);
+              doSearch(0, null, data, sort, extent);
 
           }}>
             {i18n.translateValue("search", "Pesquisar")}

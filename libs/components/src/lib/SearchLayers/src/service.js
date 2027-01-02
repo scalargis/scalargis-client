@@ -1,11 +1,13 @@
 import {GeoJSON, WFS} from 'ol/format';
 import {
   and as andFilter,
+  bbox as bboxFilter,
   equalTo as equalToFilter,
   like as likeFilter
 } from 'ol/format/filter';
 import {  isUrlAppOrigin, isUrlAppHostname,
-  getGeometryFieldFromFeatureType, buildSchemaFromFeatureType, buildUiSchemaFromSchema } from './utils';
+  getGeometryFieldFromFeatureType, getAreaFieldFromFeatureType,
+  buildSchemaFromFeatureType, buildUiSchemaFromSchema } from './utils';
 
 // A fetch that fails loudly instead of hanging or feeding malformed HTML to
 // JSON.parse: it aborts after a timeout, and rejects on a non-OK status or a
@@ -65,22 +67,56 @@ export const getDescribeFeatureType = async (options) => {
   return {
     schema: sch,
     uischema: uisch,
-    geometry_field: geometry_field
+    geometry_field: geometry_field,
+    area_field: getAreaFieldFromFeatureType(result.featureTypes[0])
   };
 };
 
+const STROKE_LETTERS = { '\u0141': 'L', '\u0142': 'l', '\u0110': 'D', '\u0111': 'd' };
+
+/** Drops the accents of a text the way the GeoServer function strStripAccents does. */
+const stripAccents = (text) => text.normalize('NFKD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .replace(/[\u0141\u0142\u0110\u0111]/g, (letter) => STROKE_LETTERS[letter]);
+
+/** Drops the accents of a "contains" text and keeps literal a * . or ! that only the folding made. */
+const stripPattern = (text) => Array.from(text, (char) => (
+  '*.!'.includes(char) ? char : stripAccents(char).replace(/[*.!]/g, '!$&')
+)).join('');
+
+/** Tells if a form field takes free text, not a value of a closed list. */
+const isFreeText = (property) => [].concat(property?.type || 'string').includes('string')
+  && !property?.enum && !property?.oneOf && property?.const === undefined;
+
 /** Gives the conditions of a search, shared by the WFS request and the map filter. */
-export const getSearchConditions = (filter, schema) => {
+export const getSearchConditions = (filter, schema, ignoreAccents = false) => {
   return Object.entries(filter || {}).filter(([, value]) => value).map(([field, value]) => {
-    const type = schema?.properties?.[field]?.type;
+    const property = schema?.properties?.[field];
+    const type = property?.type;
     if (type === 'integer' || type === 'number') return { field, operator: 'equal', value };
+    if (ignoreAccents && isFreeText(property)) {
+      return { field, operator: 'contains', value: `*${stripPattern(String(value))}*`, ignoreAccents: true };
+    }
     return { field, operator: 'contains', value: `*${value}*` };
+  });
+};
+
+/** Puts the field of each named "contains" condition of a WFS query inside strStripAccents. */
+const stripFieldAccents = (query, fields, ogcNS) => {
+  Array.from(query.getElementsByTagName('PropertyIsLike')).forEach((like) => {
+    const property = like.firstChild;
+    if (!fields.includes(property.textContent)) return;
+    const strip = query.ownerDocument.createElementNS(ogcNS, 'Function');
+    strip.setAttribute('name', 'strStripAccents');
+    like.replaceChild(strip, property);
+    strip.appendChild(property);
   });
 };
 
 export const getFeatures = async (options) => {
 
-  const {core, cfg, schema, startIndex, maxFeatures, filter, sort, viewer, auth} = options;
+  const {core, cfg, schema, startIndex, maxFeatures, filter, sort, viewer, auth,
+    ignoreAccents, area} = options;
 
   // Guard the feature type BEFORE writeGetFeature. new WFS().writeGetFeature()
   // reads featureType.geometryName synchronously (below), so a missing/blank
@@ -148,16 +184,20 @@ export const getFeatures = async (options) => {
   } else if (schema && schema.properties && Object.keys(schema.properties).length > 0) {
     fields = Object.keys(schema.properties);
   }
+  const searchConditions = getSearchConditions(filter, schema, ignoreAccents);
+  const strippedFields = searchConditions.filter(c => c.ignoreAccents).map(c => c.field);
   if (fields) {
     if (cfg.all_geometries === true && cfg.geometry_field) {
       if (Object.keys(fields).indexOf(cfg.geometry_field) === -1) fields.push(cfg.geometry_field);
     }
+    if (fields.length) fields.push(...strippedFields.filter(f => !fields.includes(f)));
     requestOptions['propertyNames'] = fields;
   }
 
-  const conditions = getSearchConditions(filter, schema).map(({ field, operator, value }) => (
+  const conditions = searchConditions.map(({ field, operator, value }) => (
     operator === 'equal' ? equalToFilter(field, value) : likeFilter(field, value, '*', '.', '!', false)
   ));
+  if (area) conditions.push(bboxFilter(area.field, area.extent, 'EPSG:4326'));
 
   if (conditions.length) {
     let wfsFilter = null;
@@ -176,6 +216,7 @@ export const getFeatures = async (options) => {
   const featureRequest = new WFS().writeGetFeature(requestOptions);
   const ogcNS = 'http://www.opengis.net/ogc';
   featureRequest.setAttribute('xmlns:ogc', ogcNS);
+  if (strippedFields.length) stripFieldAccents(featureRequest, strippedFields, ogcNS);
 
   const xmlSerializer = new XMLSerializer();
   
