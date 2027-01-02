@@ -262,15 +262,27 @@ body .p-dropdown {
   margin: 5px 5px 5px 12px;
 }
 
-// Each component wraps itself in a div; they are flex items of the strip now,
-// which ignores float, so the row they used to make by floating left is the
-// flex line itself. They stay plain blocks inside: the items are inline-block
-// and share a baseline, which making these flex would blockify and break apart.
-// An item never compresses — its icon and label are one thing, and shrinking is
-// what tore the label onto a second line under the icon.
-.layout-topbar .topbar-right>div {
+.layout-topbar .topbar-right>div,
+.layout-topbar .topbar-right>span>div {
+  display: flex;
+  align-items: center;
   flex: none;
   white-space: nowrap;
+}
+
+.layout-topbar .layout-topbar-icons {
+  height: 50px;
+  margin-top: -1.1em;
+  align-items: center;
+}
+
+.layout-topbar .topbar-right>div>button,
+.layout-topbar .topbar-right>div>a,
+.layout-topbar .topbar-right>span>div>button,
+.layout-topbar .topbar-right>span>div>a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .layout-footer {

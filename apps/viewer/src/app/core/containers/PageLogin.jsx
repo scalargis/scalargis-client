@@ -71,7 +71,7 @@ function PageLogin(props) {
                             <LocaleSelector core={core} componentConfig={siteConfig} className="popup-locale-selector" />
                         </div>
                         <div className="text-center mb-3">
-                            <img src={logo} alt="logo" className="mb-3" style={{maxHeight: "180px", maxWidth: "-webkit-fill-available"}} />
+                            <img src={logo} alt="logo" className="mb-3" style={{maxHeight: "180px", maxWidth: "100%"}} />
                         </div>
                         <div>
                             <p>{i18nUtils.translateValue("hello_user", "Olá {{username}}", undefined, undefined, undefined, {username})}.</p>
@@ -96,7 +96,7 @@ function PageLogin(props) {
                         <LocaleSelector core={core} componentConfig={siteConfig} className="popup-locale-selector" />
                     </div>
                     <div className="text-center mb-3">
-                        <img src={logo} alt="logo" className="mb-3" style={{maxHeight: "180px", maxWidth: "-webkit-fill-available"}} />
+                        <img src={logo} alt="logo" className="mb-3" style={{maxHeight: "180px", maxWidth: "100%"}} />
                     </div>
                     { mode === 1 ?
                         <React.Fragment>

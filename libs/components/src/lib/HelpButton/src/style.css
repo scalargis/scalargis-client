@@ -19,7 +19,9 @@
 .layout-topbar .layout-topbar-icons button.sg-help-button-external {
   position: relative;
   margin-left: 20px;
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--mantine-font-size-md);
   text-decoration: none;
   overflow: visible;
   transition: color 0.2s;
@@ -41,7 +43,7 @@
 
 .layout-topbar .layout-topbar-icons a.sg-help-button-link .layout-topbar-icon,
 .layout-topbar .layout-topbar-icons button.sg-help-button-link .layout-topbar-icon {
-  font-size: 1rem !important;
+  font-size: 1em !important;
 }
 
 /* The sass hid this label with display:none, which also takes it out of the

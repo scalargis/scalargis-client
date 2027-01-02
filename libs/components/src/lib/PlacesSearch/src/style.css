@@ -24,7 +24,7 @@
 }
 
 .layout-topbar .layout-topbar-icons .layout-topbar-search {
-  top: -2px;
+  top: 0;
   margin-left: 20px;
 }
 
@@ -65,7 +65,7 @@
 
 .layout-topbar .layout-topbar-icons .layout-topbar-search-container .layout-topbar-search .layout-topbar-search-icon {
   font-size: 18px !important;
-  top: 2px;
+  top: 3px;
   margin-left: 0;
 }
 

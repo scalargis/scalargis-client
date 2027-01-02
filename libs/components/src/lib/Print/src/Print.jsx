@@ -72,6 +72,7 @@ export default function Print({core, config, actions, dispatch, record}) {
   const handleFieldChange = ({ target }) => setValue(target.id, target.value, { shouldValidate: true, shouldDirty: true });
 
   const printLayer = useRef();
+  const [layerReady, setLayerReady] = useState(false);
 
   function getTotalPrints() {
     let total = 0;
@@ -138,9 +139,11 @@ export default function Print({core, config, actions, dispatch, record}) {
       }
     }
 
+    setLayerReady(true);
+
   }, [viewer?.loaded, mainMap]);
 
-  if (!printLayer.current) return null;
+  if (!layerReady) return null;
 
   return (
     <FormProvider {...formMethods}>
